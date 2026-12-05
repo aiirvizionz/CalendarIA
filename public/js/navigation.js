@@ -10,6 +10,8 @@ const NAV_ICONS = {
   profile: '<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>',
   categories: '<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
   theme: '<path d="M12 3a9 9 0 1 0 9 9c-5 2-11-4-9-9Z"/>',
+  moon: '<path d="M20.9 13.2A9 9 0 0 1 10.8 3.1a9 9 0 1 0 10.1 10.1Z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/>' ,
   settings: '<circle cx="12" cy="12" r="3"/><path d="M19.5 14.5 21 16l-3 4-2-1.5a8 8 0 0 1-3 1l-1 2h-4l-.4-2.1a8 8 0 0 1-3-1l-2 1.1-2.5-4 1.7-1.8a8 8 0 0 1 0-3.4L.1 8.5l2.5-4 2 1.1a8 8 0 0 1 3-1L8 2.5h4l1 2.1a8 8 0 0 1 3 1l2-1.1 3 4-1.5 1.5a8 8 0 0 1 0 4.5Z"/>',
   help: '<path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2m0-1a2 2 0 0 1 2-2h13"/><path d="M11 8a2 2 0 1 1 2 2c-1 1-1 1.5-1 2m0 3h.01"/>',
   logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/>',
@@ -32,13 +34,30 @@ function notify(message, kind) {
   region.append(item);
   window.setTimeout(()=>item.remove(),5200);
 }
+function effectiveDarkTheme() {
+  return navState.theme==='dark' || (navState.theme==='system' && Boolean(navState.media?.matches));
+}
+function updateThemeButton(isDark) {
+  const button=document.querySelector('#appSidebar [data-nav="theme"]');
+  if(!button)return;
+  const target=isDark?'Claro':'Oscuro';
+  const label='Cambiar a tema '+target.toLowerCase();
+  button.setAttribute('aria-label',label);
+  button.title=label;
+  button.innerHTML=navSvg(isDark?'sun':'moon')+'<span class="nav-caption" aria-hidden="true">'+label+'</span>';
+}
 function applyTheme() {
-  const isDark=navState.theme==='dark' || (navState.theme==='system' && navState.media?.matches);
+  const isDark=effectiveDarkTheme();
   const darkSheet=document.querySelector('link[href*="/dark-theme.css"]');
   if(darkSheet)darkSheet.disabled=!isDark;
   document.documentElement.dataset.calendarTheme=isDark?'dark':'light';
   document.documentElement.style.colorScheme=isDark?'dark':'light';
-  document.querySelectorAll('input[name="nav-theme"]').forEach(input=>{input.checked=input.value===navState.theme;});
+  updateThemeButton(isDark);
+}
+function toggleTheme() {
+  navState.theme=effectiveDarkTheme()?'light':'dark';
+  safeLocalSet(NAV_THEME_KEY,navState.theme);
+  applyTheme();
 }
 try {
   const savedTheme=safeLocalGet(NAV_THEME_KEY);
@@ -76,14 +95,6 @@ function openModal(type) {
     }else{
       const initials=document.createElement('div');initials.className='nav-profile-initials';initials.textContent=(user.name||user.email||'?').slice(0,1).toUpperCase();holder.append(initials);
     }
-  }else if(type==='theme'){
-    setModal(modalHeader('Apariencia','Tema')+'<p class="nav-modal-description">Elige cómo quieres ver CalendarIA. La opción del sistema se adapta automáticamente a tu dispositivo.</p>'+
-      '<div class="nav-choice-list">'+
-      '<label class="nav-choice"><input type="radio" name="nav-theme" value="light"><span>☀ Claro<small>Fondo luminoso y contrastes suaves</small></span></label>'+
-      '<label class="nav-choice"><input type="radio" name="nav-theme" value="dark"><span>◐ Oscuro<small>Interfaz oscura y tarjetas claras</small></span></label>'+
-      '<label class="nav-choice"><input type="radio" name="nav-theme" value="system"><span>◉ Usar preferencia del sistema<small>Cambia con la configuración del dispositivo</small></span></label>'+
-      '</div><div class="nav-modal-actions"><button type="button" class="nav-action nav-action-primary" data-nav-close>Listo</button></div>');
-    applyTheme();
   }else if(type==='settings'){
     const reminders=readReminderDefaults();
     setModal(modalHeader('Personaliza tu experiencia','Configuración')+
@@ -166,6 +177,7 @@ async function disconnectGoogle(){
   }catch(err){notify(err.message,'error');}
 }
 function navigate(action){
+  if(action==='theme'){toggleTheme();return;}
   if(action==='home'||action==='categories'){goView(action);return;}
   setMobileOpen(false);
   if(action==='logout'){
@@ -229,6 +241,7 @@ function initNavigation(){
     '<button id="mobileDrawerClose" class="mobile-drawer-close" type="button" aria-label="Cerrar menú"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button></nav><div id="navScrim" class="nav-scrim" aria-hidden="true"></div>'+
     '<dialog id="navOverlay" class="nav-overlay" aria-labelledby="navModalTitle"><div id="navModalContent"></div></dialog>';
   document.body.insertAdjacentHTML('afterbegin',nav);
+  updateThemeButton(effectiveDarkTheme());
   const profileIcon=document.querySelector('#appSidebar [data-nav="profile"] svg');
   if(profileIcon){
     profileIcon.insertAdjacentHTML('afterend','<img id="navProfileAvatar" class="nav-avatar is-hidden" alt="" referrerpolicy="no-referrer"><span id="navAvatarFallback" class="nav-avatar-fallback is-hidden">?</span>');
@@ -260,11 +273,6 @@ function initNavigation(){
     if(btn.hasAttribute('data-nav-open-categories')){closeModal();goView('categories');return;}
     const tab=btn.getAttribute('data-nav-help-tab');
     if(tab){closeModal();goView('home');document.querySelector('[data-tab="'+tab+'"]')?.click();}
-  });
-  dialog.addEventListener('change',(event)=>{
-    if(event.target.name==='nav-theme'){
-      navState.theme=event.target.value;safeLocalSet(NAV_THEME_KEY,navState.theme);applyTheme();
-    }
   });
   document.addEventListener('keydown',event=>{
     if(event.key==='Escape'&&document.body.classList.contains('is-nav-open'))setMobileOpen(false);

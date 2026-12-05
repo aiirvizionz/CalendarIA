@@ -97,7 +97,7 @@ function injectStyles() {
   if (document.querySelector('link[data-event-categories-styles]')) return;
   const link = document.createElement('link');
   link.rel = 'stylesheet';
-  link.href = '/event-categories.css?v=2';
+  link.href = '/event-categories.css?v=3';
   link.dataset.eventCategoriesStyles = 'true';
   document.head.appendChild(link);
 }

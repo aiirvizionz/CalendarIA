@@ -1,4 +1,14 @@
 .event-categories-card {
+  /* The editor uses light surfaces in both app themes; do not inherit the
+     light foreground of the dark page surrounding it. */
+  --text: #191b20;
+  --muted: #565960;
+  --subtle: #62656b;
+  --success: #226b53;
+  --danger: #a33240;
+  --warning: #805415;
+  color: var(--text);
+  color-scheme: light;
   margin-top: 24px;
   padding: 28px;
   border: 1px solid var(--border);
@@ -334,6 +344,10 @@ body.is-color-picker-open {
 }
 
 .event-category-color-panel {
+  --text: #191b20;
+  --muted: #565960;
+  --subtle: #62656b;
+  color-scheme: light;
   width: min(100%, 420px);
   max-height: min(720px, calc(100vh - 48px));
   overflow: hidden;
@@ -579,7 +593,7 @@ body.is-color-picker-open {
     margin-bottom: 12px;
     border-bottom: 1px solid var(--border);
   }
-  .event-categories-list-heading h3 { margin: 0; font-size: 1.05rem; letter-spacing: -.02em; }
+  .event-categories-list-heading h3 { color: var(--text); margin: 0; font-size: 1.05rem; letter-spacing: -.02em; }
   .event-categories-list-heading > span {
     display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: .72rem;
   }
@@ -623,8 +637,8 @@ body.is-color-picker-open {
   .event-category-detail-heading > span { color: var(--muted); font-size: .84rem; font-weight: 650; }
   .event-category-detail-title { display: flex; align-items: center; gap: 11px; margin-top: 10px; min-width: 0; }
   .event-category-detail-title i { width: 30px; height: 30px; border-radius: 50%; background: var(--detail-color); flex: none; }
-  .event-category-detail-title h3 { margin: 0; font-size: clamp(1.2rem, 2vw, 1.65rem); letter-spacing: -.035em; overflow-wrap: anywhere; }
-  .event-category-detail-field { display: block; margin: 16px 0 8px; font-size: .87rem; font-weight: 700; }
+  .event-category-detail-title h3 { color: var(--text); margin: 0; font-size: clamp(1.2rem, 2vw, 1.65rem); letter-spacing: -.035em; overflow-wrap: anywhere; }
+  .event-category-detail-field { color: var(--text); display: block; margin: 16px 0 8px; font-size: .87rem; font-weight: 700; }
   #eventCategoryDesktopName {
     box-sizing: border-box; width: 100%; min-height: 42px; padding: 9px 12px;
     border: 1px solid var(--border-strong); border-radius: 10px;
@@ -632,7 +646,7 @@ body.is-color-picker-open {
   }
   #eventCategoryDesktopName:focus { outline: 2px solid var(--success); outline-offset: 1px; }
   .event-category-detail-color-heading { margin-top: 22px; }
-  .event-category-detail-color-heading h4, .event-category-detail-preview h4 { margin: 0; font-size: .92rem; }
+  .event-category-detail-color-heading h4, .event-category-detail-preview h4 { color: var(--text); margin: 0; font-size: .92rem; }
   .event-category-detail-color-heading p, .event-category-detail-preview p {
     margin: 4px 0 0; font-size: .78rem; line-height: 1.5; color: var(--muted);
   }
@@ -682,3 +696,17 @@ body.is-color-picker-open {
 @media (prefers-reduced-motion: reduce) {
   .event-category-detail-swatch { transition: none; }
 }
+
+/* Readable form labels and disabled actions on the light category surface. */
+.event-categories-card .event-category-name::placeholder,
+#eventCategoryDesktopName::placeholder { color: var(--subtle); opacity: 1; }
+.event-categories-card .event-categories-actions .button:disabled,
+.event-categories-card .event-categories-toolbar .button:disabled {
+  opacity: 1;
+  color: var(--muted);
+  background: var(--surface-soft);
+  border-color: var(--border);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+.event-categories-card .event-category-detail-delete:disabled { color: var(--muted); opacity: 1; }
