@@ -101,7 +101,7 @@ function bindSwipe(row, content, nativeDelete, deleteButton) {
 }
 
 function enhanceRow(row) {
-  if (!row || row.dataset.compactGestureEnhanced === 'true') return;
+  if (!row || row.classList.contains('event-category-desktop-row') || row.dataset.compactGestureEnhanced === 'true') return;
 
   const handle = row.querySelector('.event-category-drag-handle');
   const fields = row.querySelector('.event-category-fields');

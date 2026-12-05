@@ -25,11 +25,13 @@ const state = {
   loaded: false,
   dirty: false,
   saving: false,
+  desktopSelectedId: '',
   colorEditingId: '',
   colorReturnFocus: null,
 };
 
 const $ = (id) => document.getElementById(id);
+const desktopMedia = window.matchMedia('(min-width: 901px)');
 
 function timeZone() {
   return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
@@ -95,7 +97,7 @@ function injectStyles() {
   if (document.querySelector('link[data-event-categories-styles]')) return;
   const link = document.createElement('link');
   link.rel = 'stylesheet';
-  link.href = '/event-categories.css?v=1';
+  link.href = '/event-categories.css?v=2';
   link.dataset.eventCategoriesStyles = 'true';
   document.head.appendChild(link);
 }
@@ -128,7 +130,16 @@ function createSection() {
     </div>
 
     <div id="eventCategoriesEditor" class="event-categories-editor is-hidden">
-      <div id="eventCategoriesList" class="event-categories-list"></div>
+      <div id="eventCategoriesWorkspace" class="event-categories-workspace">
+        <div class="event-categories-list-panel">
+          <div class="event-categories-desktop event-categories-list-heading">
+            <h3>Tus categorías</h3>
+            <span><svg viewBox="0 0 18 24" aria-hidden="true"><circle cx="5" cy="5" r="1.7"/><circle cx="13" cy="5" r="1.7"/><circle cx="5" cy="12" r="1.7"/><circle cx="13" cy="12" r="1.7"/><circle cx="5" cy="19" r="1.7"/><circle cx="13" cy="19" r="1.7"/></svg>Arrastra para reordenar</span>
+          </div>
+          <div id="eventCategoriesList" class="event-categories-list"></div>
+        </div>
+        <section id="eventCategoryDesktopDetail" class="event-categories-desktop event-category-desktop-detail" aria-label="Editar categoría"></section>
+      </div>
       <p id="eventCategoriesError" class="event-categories-error is-hidden" role="alert"></p>
       <button id="eventCategoriesRetryButton" class="button button-secondary is-hidden" type="button">↻ Reintentar sincronización</button>
 
@@ -357,6 +368,8 @@ function beginPointerReorder(event, row, draftId) {
     const referenceRows = [...list.querySelectorAll('.event-category-row')]
       .filter((candidate) => candidate !== row);
     list.insertBefore(row, referenceRows[insertionIndex] || null);
+    // Re-establish capture after moving the handle's parent in the DOM.
+    try { handle.setPointerCapture(pointerId); } catch { /* No-op. */ }
     moved = true;
   };
 
@@ -388,14 +401,131 @@ function beginPointerReorder(event, row, draftId) {
   handle.addEventListener('pointercancel', finish);
 }
 
+// Desktop and mobile share the same draft and save contract. The existing
+// row inputs remain the only serialized fields; the desktop panel edits them.
+function selectDesktopCategory(draftId) {
+  state.desktopSelectedId = draftId;
+  renderDesktopDetail();
+}
+
+function renderDesktopDetail() {
+  const panel = $('eventCategoryDesktopDetail');
+  const list = $('eventCategoriesList');
+  if (!panel || !list) return;
+  if (!desktopMedia.matches || !state.loaded) {
+    panel.replaceChildren();
+    return;
+  }
+  const category = state.draft.find((item) => item._uiId === state.desktopSelectedId) || state.draft[0];
+  if (!category) {
+    panel.replaceChildren();
+    state.desktopSelectedId = '';
+    return;
+  }
+  state.desktopSelectedId = category._uiId;
+  const rows = [...list.querySelectorAll('.event-category-row')];
+  const row = rows.find((item) => item.dataset.draftId === category._uiId);
+  if (!row) return;
+  const rowName = row.querySelector('.event-category-name');
+  const rowColor = row.querySelector('.event-category-color-trigger');
+  const rowColorName = row.querySelector('.event-category-color-name');
+  const rowLabel = row.querySelector('.event-category-desktop-label');
+  const rowDot = row.querySelector('.event-category-desktop-dot');
+  if (!rowName || !rowColor || !rowColorName || !rowLabel || !rowDot) return;
+  for (const item of rows) {
+    const selected = item === row;
+    item.classList.toggle('is-desktop-selected', selected);
+    item.querySelector('.event-category-desktop-select')?.setAttribute('aria-pressed', String(selected));
+  }
+
+  panel.innerHTML = `
+    <div class="event-category-detail-heading">
+      <span>Editar categoría</span>
+      <div class="event-category-detail-title"><i aria-hidden="true"></i><h3></h3></div>
+    </div>
+    <label class="event-category-detail-field" for="eventCategoryDesktopName">Nombre de la categoría</label>
+    <input id="eventCategoryDesktopName" type="text" maxlength="40" placeholder="Ej. Universidad">
+    <div class="event-category-detail-color-heading">
+      <h4>Color de la categoría</h4>
+      <p>Elige un color para identificar esta categoría en tu calendario.</p>
+    </div>
+    <div class="event-category-detail-color-layout">
+      <div class="event-category-detail-palette" role="group" aria-label="Colores de Google Calendar"></div>
+      <div class="event-category-detail-preview">
+        <h4>Vista previa</h4>
+        <p>Así se verá tu categoría en los eventos de CalendarIA.</p>
+        <div class="event-category-detail-pill"><i aria-hidden="true"></i><span></span></div>
+      </div>
+    </div>
+    <div class="event-category-detail-footer">
+      <span class="event-category-detail-color-label" aria-live="polite"></span>
+      <button type="button" class="event-category-detail-delete">Eliminar categoría</button>
+    </div>`;
+  const input = panel.querySelector('#eventCategoryDesktopName');
+  const title = panel.querySelector('.event-category-detail-title h3');
+  const preview = panel.querySelector('.event-category-detail-pill span');
+  const palette = panel.querySelector('.event-category-detail-palette');
+  const colorLabel = panel.querySelector('.event-category-detail-color-label');
+  const deleteButton = panel.querySelector('.event-category-detail-delete');
+  input.value = category.name;
+  deleteButton.disabled = state.saving || state.draft.length <= 1;
+
+  const syncName = () => {
+    const label = category.name.trim() || 'Sin nombre';
+    title.textContent = label;
+    preview.textContent = label;
+    rowLabel.textContent = label;
+    row.querySelector('.event-category-drag-handle')?.setAttribute('aria-label', 'Reordenar ' + label);
+  };
+  const syncColor = () => {
+    const color = colorById(category.googleColorId);
+    panel.style.setProperty('--detail-color', color.hex);
+    rowDot.style.backgroundColor = color.hex;
+    rowColor.style.setProperty('--category-color', color.hex);
+    rowColorName.textContent = color.label;
+    colorLabel.textContent = 'Color seleccionado: ' + color.label;
+    palette.querySelectorAll('button').forEach((button) => {
+      const selected = Number(button.dataset.colorId) === color.id;
+      button.classList.toggle('is-selected', selected);
+      button.setAttribute('aria-pressed', String(selected));
+    });
+  };
+  input.addEventListener('input', () => {
+    rowName.value = input.value;
+    rowName.dispatchEvent(new Event('input', { bubbles: true }));
+    syncName();
+  });
+  for (const color of GOOGLE_EVENT_COLORS) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'event-category-detail-swatch';
+    button.dataset.colorId = String(color.id);
+    button.style.setProperty('--swatch-color', color.hex);
+    button.title = color.label;
+    button.setAttribute('aria-label', color.label);
+    button.addEventListener('click', () => {
+      if (category.googleColorId === color.id || state.saving) return;
+      category.googleColorId = color.id;
+      syncColor();
+      markDirty();
+    });
+    palette.appendChild(button);
+  }
+  deleteButton.addEventListener('click', () => row.querySelector('.event-category-delete')?.click());
+  syncName();
+  syncColor();
+}
+
 function renderEditor() {
   const list = $('eventCategoriesList');
   if (!list || !state.loaded) return;
+  const desktop = desktopMedia.matches;
+  $('eventCategoriesWorkspace')?.classList.toggle('is-desktop-editor', desktop);
   list.replaceChildren();
 
   state.draft.forEach((category, index) => {
     const row = document.createElement('div');
-    row.className = 'event-category-row';
+    row.className = desktop ? 'event-category-row event-category-desktop-row' : 'event-category-row';
     row.dataset.draftId = category._uiId;
 
     const handle = document.createElement('button');
@@ -471,9 +601,26 @@ function renderEditor() {
     });
 
     row.append(handle, fields, remove);
+    if (desktop) {
+      const select = document.createElement('button');
+      select.type = 'button';
+      select.className = 'event-category-desktop-select';
+      select.setAttribute('aria-pressed', 'false');
+      const dot = document.createElement('span');
+      dot.className = 'event-category-desktop-dot';
+      dot.style.backgroundColor = selectedColor.hex;
+      dot.setAttribute('aria-hidden', 'true');
+      const label = document.createElement('span');
+      label.className = 'event-category-desktop-label';
+      label.textContent = category.name || 'Sin nombre';
+      select.append(dot, label);
+      select.addEventListener('click', () => selectDesktopCategory(category._uiId));
+      row.appendChild(select);
+    }
     list.appendChild(row);
   });
 
+  renderDesktopDetail();
   if (!state.dirty) setStatus(categorySavedLabel(state.categories.length), 'saved');
   updateEditorActions();
 }
@@ -557,6 +704,13 @@ function addDraftCategory() {
   markDirty();
   renderEditor();
 
+  if (desktopMedia.matches) {
+    selectDesktopCategory(state.draft[state.draft.length - 1]._uiId);
+    const input = $('eventCategoryDesktopName');
+    input?.focus();
+    input?.select();
+    return;
+  }
   const inputs = document.querySelectorAll('.event-category-name');
   const last = inputs[inputs.length - 1];
   last?.focus();
@@ -812,6 +966,10 @@ async function initialize() {
   injectStyles();
   createSection();
   bindEvents();
+  desktopMedia.addEventListener('change', () => {
+    closeColorPicker();
+    if (state.loaded) renderEditor();
+  });
   renderAccess();
   await syncSession({ reloadPreferences: true });
 }
