@@ -8,6 +8,7 @@ import {
   startGoogleAuth,
 } from './api.js';
 import './navigation.js';
+import { manualEventOptions, bindManualEventOptions, resetManualEventOptions } from './manual-event-options.js';
 import { readImage, startAudioCapture } from './media.js';
 
 const CATEGORY_LABELS = Object.freeze({
@@ -517,6 +518,7 @@ function eventFromManualForm() {
     time: String(form.get('time') || ''),
     category: String(form.get('category') || ''),
     reminders: selectedReminders('manual'),
+    ...manualEventOptions(),
   };
 }
 
@@ -533,7 +535,7 @@ function eventFromReviewForm() {
 function validateClientEvent(event) {
   if (!event.title || event.title.length > 120) throw new Error('Escribe un título válido');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(event.date)) throw new Error('Selecciona una fecha válida');
-  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(event.time)) throw new Error('Selecciona una hora válida');
+  if (!event.allDay && !/^([01]\d|2[0-3]):[0-5]\d$/.test(event.time)) throw new Error('Selecciona una hora válida');
   if (!CATEGORY_LABELS[event.category]) throw new Error('Selecciona una categoría válida');
   return event;
 }
@@ -674,6 +676,7 @@ function bindTabs() {
 }
 
 function bindEvents() {
+  bindManualEventOptions({ selectedReminders, setSelectedReminders });
   $('authButton').addEventListener('click', async () => {
     if (state.session.sessionError) {
       $('authButton').disabled = true;
@@ -724,6 +727,7 @@ function bindEvents() {
       const manualEvent = validateClientEvent(eventFromManualForm());
       await saveEvent(manualEvent);
       $('manualTitle').value = '';
+      resetManualEventOptions();
     } catch (error) {
       showToast(errorMessage(error), 'error');
     } finally {

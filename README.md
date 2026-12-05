@@ -45,9 +45,12 @@ El formulario manual permite capturar:
 
 - título;
 - fecha;
-- hora;
+- hora o evento de todo el día;
 - categoría;
-- uno o varios recordatorios predefinidos.
+- duración personalizada (1 a 1440 minutos; 60 por defecto);
+- repetición diaria, semanal, mensual o anual, intervalo y número de ocurrencias opcional;
+- ubicación y descripción opcionales;
+- hasta cinco avisos, incluidos avisos personalizados de hasta cuatro semanas.
 
 ### Análisis con Gemini
 
@@ -57,7 +60,7 @@ La IA admite tres tipos de entrada:
 - **Imagen:** JPG, PNG o WebP de hasta 4 MB; el navegador intenta optimizar imágenes grandes antes del envío.
 - **Voz:** captura mono mediante Web Audio/`AudioWorklet`, convertida a WAV PCM de 16 bits y limitada a 60 segundos.
 
-Gemini devuelve **un único evento** por análisis con los campos `titulo`, `fecha`, `hora` y `categoria`. El resultado pasa por Structured Outputs y por una segunda validación de dominio antes de mostrarse al usuario.
+Gemini devuelve un evento por defecto; el modo múltiple para imágenes devuelve varias propuestas revisables. El modo individual usa los campos `titulo`, `fecha`, `hora` y `categoria`. El resultado pasa por Structured Outputs y por una segunda validación de dominio antes de mostrarse al usuario.
 
 Si la entrada no incluye una hora explícita, la versión estable utiliza estos valores por categoría:
 
@@ -90,12 +93,7 @@ La versión estable trabaja con este contrato:
 
 ### Categorías permitidas
 
-- `examen`
-- `estudio`
-- `social`
-- `presentacion`
-- `tarea`
-- `otro`
+Las categorías se personalizan por usuario y sus preferencias se guardan en Supabase. Las claves históricas permanecen estables.
 
 ### Recordatorios permitidos
 
@@ -105,9 +103,7 @@ La versión estable trabaja con este contrato:
 - 1 día
 - 1 semana
 
-Los eventos creados por CalendarIA tienen actualmente una **duración fija de 60 minutos**. En Google Calendar se añade una descripción con la categoría y la indicación de que el evento fue creado con CalendarIA.
-
-> La rama estable actual **no crea recurrencias, eventos de todo el día, ubicaciones, descripciones personalizadas ni duraciones variables** desde el formulario de CalendarIA.
+Los cinco avisos anteriores son accesos rápidos. El formulario manual admite avisos personalizados entre 0 y 40320 minutos. La duración predeterminada es de 60 minutos; los eventos de todo el día abarcan una fecha completa. La descripción conserva la referencia a CalendarIA y permite añadir texto propio. Estas opciones avanzadas están disponibles en la creación manual; no se amplía el contrato de Gemini en esta etapa.
 
 ---
 
@@ -137,7 +133,7 @@ CalendarIA puede leer eventos de todo el día ya existentes en Google Calendar y
 
 ### Recurrencias
 
-La versión estable **solo interpreta recurrencias ya existentes en Google Calendar** para agruparlas en la agenda. No envía reglas `RRULE` al crear nuevos eventos.
+La creación manual permite repetir eventos usando reglas `RRULE` validadas por el servidor. La lista agrupa series existentes y la vista mensual consulta sus ocurrencias reales en Google Calendar.
 
 Cuando se elimina desde CalendarIA una tarjeta que representa una serie recurrente, la implementación actual utiliza el identificador de la serie, por lo que la acción elimina la **serie recurrente completa** tras la confirmación del usuario.
 
@@ -388,21 +384,20 @@ npm run ci
 - [x] CSP y hardening HTTP.
 - [x] Tests con `node:test` y CI en GitHub Actions.
 - [x] Interfaz responsive.
+- [x] Creación manual de recurrencias básicas.
+- [x] Duración personalizada de eventos manuales.
+- [x] Eventos de todo el día desde el formulario manual.
+- [x] Ubicación y descripción personalizadas desde el formulario manual.
+- [x] Avisos personalizados (hasta cinco por evento).
+- [x] Extracción de varios eventos a partir de una imagen.
+- [x] Integración opcional de observabilidad con Sentry (requiere DSN configurado).
 
-### No forma parte de la versión estable actual
-
-- [ ] Creación de recurrencias desde CalendarIA.
-- [ ] Duración personalizada de eventos.
-- [ ] Eventos de todo el día desde el formulario.
-- [ ] Ubicación y descripción personalizadas.
-- [ ] Recordatorios arbitrarios fuera de los cinco valores soportados.
+### Mejoras pendientes
 - [ ] Edición de eventos existentes desde la interfaz.
 - [ ] Selección de calendario destino.
-- [ ] Extracción de varios eventos en una sola solicitud.
 - [ ] Sesiones server-side/Redis.
 - [ ] Rate limiting distribuido.
 - [ ] Sincronización incremental con `syncToken` o webhooks.
-- [ ] Observabilidad externa dedicada.
 - [ ] PWA como funcionalidad estable.
 
 ---

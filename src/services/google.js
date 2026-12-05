@@ -179,14 +179,29 @@ async function ensureAccessToken(session) {
   return { accessToken: updatedSession.accessToken, session: updatedSession, refreshed: true };
 }
 
+function escapeCalendarText(value) {
+  return String(value).replace(/[&<>]/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[char]);
+}
+
 function buildCalendarEvent(event, timeZone) {
-  const end = addMinutesToLocalDateTime(event.date, event.time, 60);
+  const allDay = event.allDay === true;
+  const end = addMinutesToLocalDateTime(event.date, allDay ? '00:00' : event.time,
+    allDay ? 1440 : (event.durationMinutes ?? 60));
+  const recurrence = event.recurrence;
+  const series = recurrence
+    ? ['RRULE:FREQ=' + recurrence.frequency.toUpperCase() + ';INTERVAL=' + recurrence.interval
+      + (recurrence.count == null ? '' : ';COUNT=' + recurrence.count)]
+    : null;
+  const description = 'Categoría: ' + event.category + '\nCreado con CalendarIA.'
+    + (event.description ? '\n\n' + escapeCalendarText(event.description) : '');
   return {
     summary: event.title,
-    description: `Categoría: ${event.category}\nCreado con CalendarIA.`,
+    description,
+    ...(event.location ? { location: event.location } : {}),
     colorId: String(event.googleColorId || CATEGORY_COLOR_IDS[event.category] || ''),
-    start: { dateTime: `${event.date}T${event.time}:00`, timeZone },
-    end: { dateTime: `${end.date}T${end.time}:00`, timeZone },
+    start: allDay ? { date: event.date, ...(series ? { timeZone } : {}) } : { dateTime: event.date + 'T' + event.time + ':00', timeZone },
+    end: allDay ? { date: end.date, ...(series ? { timeZone } : {}) } : { dateTime: end.date + 'T' + end.time + ':00', timeZone },
+    ...(series ? { recurrence: series } : {}),
     reminders: {
       useDefault: false,
       overrides: event.reminders.map((minutes) => ({ method: 'popup', minutes })),
@@ -406,7 +421,7 @@ function utcSearchWindow(date) {
 }
 
 async function findDuplicateCalendarEvent(accessToken, event, timeZone) {
-  const targetKey = `${normalizeEventTitle(event.title)}|${event.date}|${event.time}`;
+  const targetKey = `${normalizeEventTitle(event.title)}|${event.date}|${event.allDay ? 'all-day' : event.time}`;
   const window = utcSearchWindow(event.date);
   const candidates = await listCalendarPages(accessToken, {
     singleEvents: 'true',
@@ -421,6 +436,11 @@ async function findDuplicateCalendarEvent(accessToken, event, timeZone) {
 
   return candidates.find((candidate) => {
     if (candidate?.creator?.self !== true || (candidate?.eventType || 'default') !== 'default') return false;
+    if (Boolean(event.recurrence) !== Boolean(candidate.recurringEventId || candidate.recurrence?.length)) return false;
+    if (candidate.start?.date) {
+      return event.allDay === true && `${normalizeEventTitle(candidate.summary)}|${candidate.start.date}|all-day` === targetKey;
+    }
+    if (event.allDay) return false;
     const local = localEventDateTime(candidate, timeZone);
     if (!local) return false;
     return `${normalizeEventTitle(candidate.summary)}|${local.date}|${local.time}` === targetKey;
@@ -480,6 +500,7 @@ async function revokeToken(token) {
 }
 
 module.exports = {
+  buildCalendarEvent,
   createAuthorizationRequest,
   createCalendarEvent,
   deleteCalendarEvent,

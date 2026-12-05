@@ -35,7 +35,7 @@
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/footer.css">
   <link rel="stylesheet" href="/dark-theme.css">
-  <link rel="stylesheet" href="/navigation.css?v=4">
+  <link rel="stylesheet" href="/navigation.css?v=5">
 </head>
 <body>
   <div class="ambient ambient-one" aria-hidden="true"></div>
@@ -92,10 +92,14 @@
                   <label for="manualDate">Fecha</label>
                   <input id="manualDate" name="date" type="date" required>
                 </div>
-                <div class="field">
+                <div class="field" id="manualTimeField">
                   <label for="manualTime">Hora</label>
                   <input id="manualTime" name="time" type="time" required>
                 </div>
+              </div>
+
+              <div class="manual-all-day">
+                <label><input id="manualAllDay" name="allDay" type="checkbox"> Todo el día</label>
               </div>
 
               <fieldset class="field">
@@ -121,6 +125,39 @@
                 </div>
               </fieldset>
 
+              <details class="manual-event-options" id="manualEventOptions">
+                <summary>Más opciones del evento</summary>
+                <div class="manual-event-options-body">
+                  <div class="field-grid">
+                    <div class="field" id="manualDurationField">
+                      <label for="manualDuration">Duración (minutos)</label>
+                      <input id="manualDuration" name="durationMinutes" type="number" min="1" max="1440" step="1" value="60">
+                    </div>
+                    <div class="field">
+                      <label for="manualFrequency">Repetir</label>
+                      <select id="manualFrequency" name="frequency">
+                        <option value="">No se repite</option><option value="daily">Diariamente</option>
+                        <option value="weekly">Semanalmente</option><option value="monthly">Mensualmente</option><option value="yearly">Anualmente</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div id="manualRecurrenceFields" class="field-grid is-hidden">
+                    <div class="field"><label for="manualInterval">Intervalo de repetición</label><input id="manualInterval" name="interval" type="number" min="1" max="99" step="1" value="1"></div>
+                    <div class="field"><label for="manualCount">Número de ocurrencias (opcional)</label><input id="manualCount" name="count" type="number" min="2" max="365" step="1" placeholder="Sin fecha de fin"></div>
+                  </div>
+                  <div class="field"><label for="manualLocation">Ubicación (opcional)</label><input id="manualLocation" name="location" type="text" maxlength="300" placeholder="Ej. Facultad, aula 203"></div>
+                  <div class="field"><label for="manualDescription">Descripción (opcional)</label><textarea id="manualDescription" name="description" maxlength="2000" rows="3" placeholder="Detalles del evento"></textarea></div>
+                  <div class="field">
+                    <label for="manualReminderAmount">Aviso personalizado</label>
+                    <div class="manual-custom-reminder">
+                      <input id="manualReminderAmount" type="number" min="0" max="40320" step="1" placeholder="5">
+                      <select id="manualReminderUnit" aria-label="Unidad del aviso"><option value="1">Minutos</option><option value="60">Horas</option><option value="1440">Días</option><option value="10080">Semanas</option></select>
+                      <button id="manualAddReminder" type="button" class="button button-secondary">Añadir</button>
+                    </div>
+                    <p id="manualReminderStatus" class="manual-options-status" role="status"></p>
+                  </div>
+                </div>
+              </details>
               <button id="manualSubmitButton" class="button button-primary button-full" type="submit">Guardar evento</button>
             </form>
           </section>

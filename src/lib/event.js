@@ -53,6 +53,26 @@ function normalizeReminders(value) {
   return reminders;
 }
 
+function optionalText(value, max, label) {
+  if (value == null) return '';
+  if (typeof value !== 'string' || value.length > max) {
+    throw new ValidationError(label + ' debe ser texto de hasta ' + max + ' caracteres');
+  }
+  return value.trim();
+}
+
+function normalizeRecurrence(value) {
+  if (value == null) return null;
+  if (typeof value !== 'object' || Array.isArray(value)) throw new ValidationError('La repetición no es válida');
+  const { frequency, interval = 1, count } = value;
+  if (!['daily', 'weekly', 'monthly', 'yearly'].includes(frequency)
+    || !Number.isInteger(interval) || interval < 1 || interval > 99
+    || (count != null && (!Number.isInteger(count) || count < 2 || count > 365))) {
+    throw new ValidationError('La repetición no es válida');
+  }
+  return { frequency, interval, ...(count == null ? {} : { count }) };
+}
+
 function validateEvent(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
     throw new ValidationError('El evento es inválido');
@@ -60,11 +80,19 @@ function validateEvent(input) {
 
   const title = normalizeTitle(input.title);
   const date = String(input.date || '');
-  const time = String(input.time || '');
+  if (input.allDay != null && typeof input.allDay !== 'boolean') throw new ValidationError('El indicador de día completo no es válido');
+  const allDay = input.allDay === true;
+  const time = allDay ? '' : String(input.time || '');
   const category = normalizeCategory(input.category);
 
   if (!isValidDate(date)) throw new ValidationError('La fecha debe usar el formato YYYY-MM-DD y ser válida');
-  if (!isValidTime(time)) throw new ValidationError('La hora debe usar el formato HH:MM entre 00:00 y 23:59');
+  if (!allDay && !isValidTime(time)) throw new ValidationError('La hora debe usar el formato HH:MM entre 00:00 y 23:59');
+  if (input.durationMinutes != null && (!Number.isInteger(input.durationMinutes) || input.durationMinutes < 1 || input.durationMinutes > 1440)) {
+    throw new ValidationError('La duración debe estar entre 1 y 1440 minutos');
+  }
+  const location = optionalText(input.location, 300, 'La ubicación');
+  const description = optionalText(input.description, 2000, 'La descripción');
+  const recurrence = normalizeRecurrence(input.recurrence);
 
   return {
     title,
@@ -72,6 +100,10 @@ function validateEvent(input) {
     time,
     category,
     reminders: normalizeReminders(input.reminders),
+    ...(allDay ? { allDay: true } : input.durationMinutes != null ? { durationMinutes: input.durationMinutes } : {}),
+    ...(location ? { location } : {}),
+    ...(description ? { description } : {}),
+    ...(recurrence ? { recurrence } : {}),
   };
 }
 
