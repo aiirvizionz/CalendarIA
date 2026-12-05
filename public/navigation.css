@@ -493,3 +493,21 @@ html[data-calendar-theme="light"] fieldset {
   .app-sidebar [data-nav="profile"].is-profile-revealed .nav-caption { transform: none; }
 }
 @media (prefers-reduced-motion: reduce) { .refresh-events.is-loading .ui-icon { animation: none; } }
+
+/* Optional event fields are collapsed by default to keep the composer compact. */
+.manual-all-day { margin: -8px 0 18px; color: #34363b; font-size: .83rem; }
+.manual-all-day label { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.manual-all-day input { accent-color: #151619; width: 16px; height: 16px; }
+.manual-event-options { margin: 0 0 14px; border: 1px solid rgba(28,30,33,.17); border-radius: 12px; color: #191b20; background: rgba(255,255,255,.2); }
+.manual-event-options > summary { padding: 12px 14px; font-weight: 650; font-size: .85rem; cursor: pointer; }
+.manual-event-options-body { padding: 4px 14px 12px; }
+.manual-event-options .field { min-width: 0; }
+.manual-event-options label { color: #34363b; }
+.manual-event-options input[type="number"], .manual-event-options select, .manual-event-options textarea {
+  width: 100%; min-width: 0; font: inherit; color: #191b20; background: rgba(255,255,255,.5);
+  border: 1px solid rgba(28,30,33,.18); border-radius: 10px; padding: 10px 12px; min-height: 42px;
+}
+.manual-custom-reminder { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.4fr) auto; align-items: center; gap: 8px; }
+.manual-options-status { color: #4f5258; font-size: .75rem; margin: 6px 0 0; }
+.manual-options-status:empty { display: none; }
+@media (max-width: 480px) { .manual-custom-reminder { grid-template-columns: minmax(0,1fr) minmax(0,1.4fr); } .manual-custom-reminder button { grid-column: 1 / -1; } }

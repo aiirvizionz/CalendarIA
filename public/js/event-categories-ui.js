@@ -1,3 +1,4 @@
+import { manualEventOptions, resetManualEventOptions } from './manual-event-options.js';
 const BASE_CATEGORY_KEYS = new Set(['examen', 'estudio', 'social', 'presentacion', 'tarea', 'otro']);
 const GOOGLE_EVENT_COLORS = Object.freeze([
   { id: 1, label: 'Lavanda', hex: '#a4bdfc' },
@@ -854,7 +855,7 @@ function categoryExists(key) {
 function validateEventInput(input) {
   if (!input.title || input.title.length > 120) throw new Error('Escribe un título válido');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) throw new Error('Selecciona una fecha válida');
-  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(input.time)) throw new Error('Selecciona una hora válida');
+  if (!input.allDay && !/^([01]\d|2[0-3]):[0-5]\d$/.test(input.time)) throw new Error('Selecciona una hora válida');
   if (!input.category || !categoryExists(input.category)) throw new Error('Selecciona una categoría válida');
   return input;
 }
@@ -909,8 +910,12 @@ async function handleManualSubmit(event) {
     time: $('manualTime')?.value || '',
     category,
     reminders: selectedReminders('manual'),
+    ...manualEventOptions(),
   }, $('manualSubmitButton'), 'Guardando…');
-  if (saved && $('manualTitle')) $('manualTitle').value = '';
+  if (saved && $('manualTitle')) {
+    $('manualTitle').value = '';
+    resetManualEventOptions();
+  }
 }
 
 async function handleReviewConfirm(event) {
