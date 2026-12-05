@@ -617,7 +617,6 @@ function resetVoiceUI() {
   state.audioProcessing = false;
   $('recordButton').classList.remove('is-recording');
   $('recordButton').setAttribute('aria-label', 'Comenzar grabación');
-  $('recordIcon').textContent = '●';
   $('voiceWave').classList.remove('is-active');
   $('voiceTitle').textContent = 'Cuéntame qué necesitas agendar';
   $('voiceDescription').textContent = 'Menciona el evento, la fecha y la hora. Pulsa el botón para empezar.';
@@ -637,7 +636,6 @@ async function beginRecording() {
     state.audioCapture = await startAudioCapture();
     $('recordButton').classList.add('is-recording');
     $('recordButton').setAttribute('aria-label', 'Detener grabación');
-    $('recordIcon').textContent = '■';
     $('voiceWave').classList.add('is-active');
     $('voiceTitle').textContent = 'Te estoy escuchando';
     $('voiceDescription').textContent = 'Pulsa de nuevo para terminar. La grabación se detiene automáticamente al minuto.';

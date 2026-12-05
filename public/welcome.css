@@ -321,3 +321,5 @@ main { width: min(calc(100% - 40px), var(--max)); margin: 0 auto; }
   .welcome-demo-body { padding: 14px; }
   .welcome-category-preview span { padding: 10px 12px; font-size: .76rem; }
 }
+.welcome-step-icon .ui-icon, .welcome-control-icon .ui-icon { width: 23px; height: 23px; }
+.ui-icon { display: inline-block; vertical-align: middle; flex: none; }

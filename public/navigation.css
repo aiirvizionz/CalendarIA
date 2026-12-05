@@ -217,32 +217,46 @@ html[data-calendar-theme="light"] fieldset {
   .nav-divider { margin-inline: auto; }
 }
 
-/* Events panel always mirrors the creator card's measured height.
-   Its header remains fixed while the content below scrolls. */
-.events-card {
-  height: var(--workspace-card-height, auto) !important;
-  min-height: 0 !important;
-  max-height: var(--workspace-card-height, none) !important;
+/* Fixed responsive heights independent of event count and composer content. */
+.workspace { --workspace-card-height: clamp(600px, calc(100dvh - 120px), 760px); align-items: start; }
+.workspace > .composer-card,
+.workspace > .events-card {
+  box-sizing: border-box;
+  height: var(--workspace-card-height) !important;
+  min-height: var(--workspace-card-height) !important;
+  max-height: var(--workspace-card-height) !important;
+  min-width: 0;
   overflow: hidden !important;
-  position: sticky;
   display: flex;
   flex-direction: column;
-}
-.events-heading {
-  flex: 0 0 auto;
+  align-self: start;
   position: relative;
-  z-index: 2;
 }
-.events-list,
-.events-calendar-view {
+.composer-card > .tabs { flex: 0 0 auto; }
+.composer-card > .panel-wrap,
+.events-card > .events-list,
+.events-card > .events-calendar-view {
+  flex: 1 1 0;
   min-height: 0;
+  min-width: 0;
   overflow-y: auto !important;
+  overflow-x: hidden;
   overscroll-behavior: contain;
-  scrollbar-gutter: stable;
   scrollbar-width: thin;
+  scrollbar-color: #a3a09c transparent;
 }
-.events-list { flex: 1 1 auto; }
-.events-calendar-view { flex: 1 1 auto; }
+.events-heading { flex: 0 0 auto; position: relative; z-index: 2; flex-wrap: wrap; }
+.events-list .event-card { flex: 0 0 auto; }
+.events-card > .empty-state { min-height: 0; flex: 1 1 0; overflow-y: auto; }
+.composer-card { color-scheme: light; color: var(--text); }
+.events-card { color-scheme: light; }
+@media (max-width: 900px) {
+  .workspace {
+    --workspace-card-height: clamp(520px, 78dvh, 680px);
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .workspace > .events-card { position: static; }
+}
 
 /* Mobile header: only the hamburger + account affordance.
    The CalendarIA identity remains available inside the opened drawer. */
@@ -342,17 +356,7 @@ html[data-calendar-theme="light"] fieldset {
   body.is-nav-open .app-sidebar .nav-group:first-child .nav-item:nth-of-type(3) { transition-delay: .055s; }
   body.is-nav-open .app-sidebar .nav-group:first-child .nav-item:nth-of-type(4) { transition-delay: .075s; }
 
-  .events-card {
-    position: static !important;
-    height: var(--workspace-card-height, 560px) !important;
-    min-height: 0 !important;
-    max-height: var(--workspace-card-height, 560px) !important;
-  }
-  .events-list,
-  .events-calendar-view {
-    overflow-y: auto !important;
-    max-height: none !important;
-  }
+
 }
 @media (prefers-reduced-motion: reduce) {
   .mobile-drawer-close,
@@ -382,3 +386,37 @@ html[data-calendar-theme="light"] fieldset {
   height: 18px;
   flex: none;
 }
+
+/* Consistent vector icons and readable account labels. */
+.ui-icon { display: inline-block; width: 18px; height: 18px; flex: none; vertical-align: middle; }
+.app-sidebar .nav-item > svg { width: 23px; height: 23px; flex: none; display: block; stroke-width: 1.8; }
+.app-sidebar .nav-item > svg.is-hidden { display: none !important; }
+.app-sidebar .nav-item:focus-visible, .icon-button:focus-visible,
+.events-calendar-nav:focus-visible, .nav-close:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.app-sidebar .nav-caption { background: var(--nav-dialog-bg); color: var(--nav-dialog-text); border-color: var(--nav-dialog-border); }
+.app-sidebar [data-nav="profile"] .nav-caption { max-width: min(340px, 65vw); white-space: normal; overflow-wrap: anywhere; text-align: left; }
+.app-sidebar [data-nav="profile"].is-profile-revealed .nav-caption { opacity: 1; visibility: visible; transform: translateY(-50%); }
+.nav-modal .nav-settings-group h3 { color: var(--nav-dialog-text); }
+.nav-close .ui-icon { width: 19px; height: 19px; }
+.icon-button .ui-icon, .events-calendar-nav .ui-icon { width: 17px; height: 17px; }
+.refresh-events.is-loading { animation: none; }
+.refresh-events.is-loading .ui-icon { animation: spin 900ms linear infinite; }
+.drop-icon .ui-icon { width: 23px; height: 23px; }
+.gate-icon .ui-icon { width: 20px; height: 20px; }
+.record-button #recordIcon { display: grid; place-items: center; }
+.record-button #recordIcon .ui-icon { width: 32px; height: 32px; }
+#recordIcon .record-stop, .record-button.is-recording #recordIcon .record-mic { display: none; }
+.record-button.is-recording #recordIcon .record-stop { display: inline-block; }
+#analyzeButton::after {
+  content: ""; display: inline-block; width: 17px; height: 17px; margin-inline-start: 7px;
+  vertical-align: middle; background: currentColor;
+  -webkit-mask: url('/assets/icon-sparkles.svg') center / contain no-repeat;
+  mask: url('/assets/icon-sparkles.svg') center / contain no-repeat;
+}
+@media (max-width: 767px) {
+  .app-sidebar .nav-caption { background: transparent; color: inherit; border: 0; }
+  .app-sidebar [data-nav="profile"] { height: auto; min-height: 48px; padding-block: 8px; }
+  .app-sidebar [data-nav="profile"] .nav-caption { max-width: 100%; min-width: 0; line-height: 1.35; font-size: 12px; }
+  .app-sidebar [data-nav="profile"].is-profile-revealed .nav-caption { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) { .refresh-events.is-loading .ui-icon { animation: none; } }

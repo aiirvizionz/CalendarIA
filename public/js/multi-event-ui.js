@@ -81,11 +81,11 @@ function createModeControl() {
     </div>
     <div class="image-analysis-mode-buttons" role="group" aria-label="Cantidad de eventos a extraer de la imagen">
       <button id="singleImageEventButton" class="image-analysis-mode-button is-active" type="button" aria-pressed="true">
-        <span class="image-analysis-mode-icon" aria-hidden="true">1</span>
+        <span class="image-analysis-mode-icon" aria-hidden="true"><svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/></svg></span>
         <span><strong>Un evento</strong><small>Extrae el evento principal</small></span>
       </button>
       <button id="multipleImageEventsButton" class="image-analysis-mode-button" type="button" aria-pressed="false">
-        <span class="image-analysis-mode-icon" aria-hidden="true">≡</span>
+        <span class="image-analysis-mode-icon" aria-hidden="true"><svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg></span>
         <span><strong>Múltiples eventos</strong><small>Tablas, listas y varias fechas</small></span>
       </button>
     </div>`;
@@ -122,7 +122,7 @@ function createReviewPanel() {
 function setAnalyzeButtonLabel() {
   const button = $('analyzeButton');
   if (!button) return;
-  const label = state.mode === 'multiple' ? 'Analizar múltiples eventos ✦' : 'Analizar con Gemini ✦';
+  const label = state.mode === 'multiple' ? 'Analizar múltiples eventos' : 'Analizar con Gemini';
   button.dataset.defaultLabel = label;
   if (!button.disabled) button.textContent = label;
 }

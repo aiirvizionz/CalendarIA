@@ -48,12 +48,21 @@ test('menú móvil usa hamburger sin borde y una X animada dentro del drawer',()
   assert.match(styles,/\.site-header > \.brand\s*\{\s*display:\s*none\s*!important/);
   assert.match(styles,/\.mobile-drawer-close\s*\{[\s\S]*right:\s*18px/);
 });
-test('Tus eventos iguala la altura del compositor y desplaza solo el contenido',()=>{
+test('la altura de ambos paneles es independiente del contenido',()=>{
   const nav=read('public/js/navigation.js');
   const styles=read('public/navigation.css');
-  assert.match(nav,/ResizeObserver/);
-  assert.match(nav,/--workspace-card-height/);
-  assert.match(styles,/\.events-card\s*\{[\s\S]*height:\s*var\(--workspace-card-height/);
-  assert.match(styles,/\.events-list,[\s\S]*\.events-calendar-view\s*\{[\s\S]*overflow-y:\s*auto\s*!important/);
-  assert.match(styles,/\.events-heading\s*\{[\s\S]*flex:\s*0 0 auto/);
+  assert.doesNotMatch(nav,/initWorkspaceCardSizing|composer\.getBoundingClientRect/);
+  assert.match(styles,/--workspace-card-height:\s*clamp\(/);
+  assert.match(styles,/\.workspace > \.composer-card,\s*\.workspace > \.events-card\s*\{[\s\S]*?height:\s*var\(--workspace-card-height/);
+  assert.match(styles,/\.events-card > \.events-list,\s*\.events-card > \.events-calendar-view\s*\{[\s\S]*?overflow-y:\s*auto\s*!important/);
+  assert.match(styles,/\.events-list \.event-card \{ flex: 0 0 auto; \}/);
+});
+test('perfil informa la cuenta sin modal y los iconos tienen geometría común',()=>{
+  const nav=read('public/js/navigation.js');
+  const styles=read('public/navigation.css');
+  assert.doesNotMatch(nav,/if\(type==='profile'\)/);
+  assert.ok(nav.includes("const profileLabel='Perfil: '"));
+  assert.ok(nav.includes("if(action==='profile')"));
+  assert.ok(nav.includes("user.email||'Correo no disponible'"));
+  assert.match(styles,/\.app-sidebar \.nav-item > svg \{ width: 23px; height: 23px/);
 });

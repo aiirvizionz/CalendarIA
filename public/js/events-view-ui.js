@@ -92,9 +92,9 @@ function injectUI() {
   calendarView.innerHTML = `
     <div class="events-calendar-shell">
       <div class="events-calendar-toolbar">
-        <button id="eventsCalendarPrev" class="events-calendar-nav" type="button" aria-label="Mes anterior">‹</button>
+        <button id="eventsCalendarPrev" class="events-calendar-nav" type="button" aria-label="Mes anterior"><svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m15 18-6-6 6-6"/></svg></button>
         <div id="eventsCalendarMonth" class="events-calendar-month"></div>
-        <button id="eventsCalendarNext" class="events-calendar-nav" type="button" aria-label="Mes siguiente">›</button>
+        <button id="eventsCalendarNext" class="events-calendar-nav" type="button" aria-label="Mes siguiente"><svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 18 6-6-6-6"/></svg></button>
       </div>
       <div class="events-calendar-weekdays" aria-hidden="true">
         <span>Dom</span><span>Lun</span><span>Mar</span><span>Mié</span><span>Jue</span><span>Vie</span><span>Sáb</span>

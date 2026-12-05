@@ -122,7 +122,7 @@ function createSection() {
     </div>
 
     <div id="eventCategoriesLocked" class="event-categories-locked">
-      <span class="event-categories-lock-icon" aria-hidden="true">✦</span>
+      <span class="event-categories-lock-icon" aria-hidden="true"><svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg></span>
       <div>
         <strong id="eventCategoriesLockedTitle">Conecta Google para personalizar tus categorías</strong>
         <p id="eventCategoriesLockedText">Tus categorías se vinculan de forma segura a tu cuenta.</p>
@@ -141,7 +141,7 @@ function createSection() {
         <section id="eventCategoryDesktopDetail" class="event-categories-desktop event-category-desktop-detail" aria-label="Editar categoría"></section>
       </div>
       <p id="eventCategoriesError" class="event-categories-error is-hidden" role="alert"></p>
-      <button id="eventCategoriesRetryButton" class="button button-secondary is-hidden" type="button">↻ Reintentar sincronización</button>
+      <button id="eventCategoriesRetryButton" class="button button-secondary is-hidden" type="button"><svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 7v5h-5M4 17v-5h5M5.5 8a7 7 0 0 1 11.6-3L20 8M4 16l2.9 3A7 7 0 0 0 18.5 16"/></svg> Reintentar sincronización</button>
 
       <div class="event-categories-toolbar">
         <span id="eventCategoriesToolbarCopy" class="event-categories-toolbar-copy"></span>
@@ -168,7 +168,7 @@ function createSection() {
           <h3 id="eventCategoryColorPickerTitle">Color de la categoría</h3>
           <p>Elige un color compatible con eventos de Google Calendar.</p>
         </div>
-        <button id="eventCategoryColorClose" class="event-category-color-close" type="button" aria-label="Cerrar selector de color">×</button>
+        <button id="eventCategoryColorClose" class="event-category-color-close" type="button" aria-label="Cerrar selector de color"><svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
       </div>
       <div id="eventCategoryColorOptions" class="event-category-color-options"></div>
     </div>`;
@@ -642,7 +642,7 @@ function renderColorPickerOptions() {
     option.innerHTML = `
       <span class="event-category-color-option-swatch" aria-hidden="true"></span>
       <span class="event-category-color-option-label">${color.label}</span>
-      <span class="event-category-color-option-check" aria-hidden="true">✓</span>`;
+      <span class="event-category-color-option-check" aria-hidden="true"><svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5 12 4 4L19 6"/></svg></span>`;
     option.addEventListener('click', () => {
       const current = state.draft.find((item) => item._uiId === state.colorEditingId);
       if (!current) return;

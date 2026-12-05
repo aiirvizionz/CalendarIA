@@ -12,9 +12,10 @@ const NAV_ICONS = {
   theme: '<path d="M12 3a9 9 0 1 0 9 9c-5 2-11-4-9-9Z"/>',
   moon: '<path d="M20.9 13.2A9 9 0 0 1 10.8 3.1a9 9 0 1 0 10.1 10.1Z"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/>' ,
-  settings: '<circle cx="12" cy="12" r="3"/><path d="M19.5 14.5 21 16l-3 4-2-1.5a8 8 0 0 1-3 1l-1 2h-4l-.4-2.1a8 8 0 0 1-3-1l-2 1.1-2.5-4 1.7-1.8a8 8 0 0 1 0-3.4L.1 8.5l2.5-4 2 1.1a8 8 0 0 1 3-1L8 2.5h4l1 2.1a8 8 0 0 1 3 1l2-1.1 3 4-1.5 1.5a8 8 0 0 1 0 4.5Z"/>',
-  help: '<path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2m0-1a2 2 0 0 1 2-2h13"/><path d="M11 8a2 2 0 1 1 2 2c-1 1-1 1.5-1 2m0 3h.01"/>',
-  logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/>',
+  settings: '<path d="M10 3h4l.6 2.4 2 .9 2.2-.9 2 3.4-1.7 1.8v2.8l1.7 1.8-2 3.4-2.2-.9-2 .9L14 21h-4l-.6-2.4-2-.9-2.2.9-2-3.4 1.7-1.8v-2.8L3.2 8.8l2-3.4 2.2.9 2-.9L10 3z"/><circle cx="12" cy="12" r="3"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2.4-3 4M12 17h.01"/>',
+  logout: '<path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5M9 12h12m-5-5 5 5-5 5"/>',
+  login: '<path d="M14 4h5a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-5M3 12h12m-5-5 5 5-5 5"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>'
 };
 const navState = { session: {authenticated:false,integrations:null}, view:'home', theme:'dark', media: null, returnFocus:null };
@@ -70,7 +71,7 @@ function navButton(action,label) {
   return '<button type="button" class="nav-item" data-nav="' + action + '" title="' + label + '" aria-label="' + label + '">' + navSvg(action) + '<span class="nav-caption" aria-hidden="true">' + label + '</span></button>';
 }
 function modalHeader(eyebrow,title) {
-  return '<div class="nav-modal-top"><div><p class="nav-modal-eyebrow">' + eyebrow + '</p><h2 id="navModalTitle">' + title + '</h2></div><button class="nav-close" type="button" data-nav-close aria-label="Cerrar">×</button></div>';
+  return '<div class="nav-modal-top"><div><p class="nav-modal-eyebrow">' + eyebrow + '</p><h2 id="navModalTitle">' + title + '</h2></div><button class="nav-close" type="button" data-nav-close aria-label="Cerrar"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>';
 }
 function setModal(content) {
   const panel=document.getElementById('navModalContent');
@@ -80,22 +81,7 @@ function openModal(type) {
   const dialog=document.getElementById('navOverlay');
   if(!dialog)return;
   navState.returnFocus=document.activeElement;
-  if(type==='profile'){
-    setModal(modalHeader('Tu cuenta','Perfil') +
-      '<div class="nav-profile-card"><div id="navProfilePhotoHolder"></div><div class="nav-profile-details"><strong id="navProfileName"></strong><p id="navProfileEmail"></p></div></div>' +
-      '<p class="nav-profile-hint">Tu información de perfil procede de la cuenta de Google con la que iniciaste sesión.</p>' +
-      '<div class="nav-modal-actions"><button class="nav-action" type="button" data-nav-close>Cerrar</button>' +
-      (!navState.session.authenticated?'<button type="button" class="nav-action nav-action-primary" data-nav-connect>Conectar Google</button>':'')+'</div>');
-    const user=navState.session.user||{};
-    document.getElementById('navProfileName').textContent=navState.session.authenticated?(user.name||'Cuenta de Google'):'Sin sesión activa';
-    document.getElementById('navProfileEmail').textContent=navState.session.authenticated?(user.email||'Correo no disponible'):'Conecta tu cuenta para ver tu perfil.';
-    const holder=document.getElementById('navProfilePhotoHolder');
-    if(navState.session.authenticated && validPhoto(user.picture)){
-      const img=document.createElement('img');img.className='nav-profile-photo';img.alt='Foto de perfil';img.referrerPolicy='no-referrer';img.src=user.picture;holder.append(img);
-    }else{
-      const initials=document.createElement('div');initials.className='nav-profile-initials';initials.textContent=(user.name||user.email||'?').slice(0,1).toUpperCase();holder.append(initials);
-    }
-  }else if(type==='settings'){
+  if(type==='settings'){
     const reminders=readReminderDefaults();
     setModal(modalHeader('Personaliza tu experiencia','Configuración')+
       '<div class="nav-settings-group"><h3>Conexión de Google</h3><p id="navSettingsAccount"></p><span id="navSettingsBadge" class="nav-badge">● Conectado</span></div>'+
@@ -177,6 +163,10 @@ async function disconnectGoogle(){
   }catch(err){notify(err.message,'error');}
 }
 function navigate(action){
+  if(action==='profile'){
+    document.querySelector('#appSidebar [data-nav="profile"]')?.classList.toggle('is-profile-revealed');
+    return;
+  }
   if(action==='theme'){toggleTheme();return;}
   if(action==='home'||action==='categories'){goView(action);return;}
   setMobileOpen(false);
@@ -190,11 +180,24 @@ function navigate(action){
 }
 function updateSession(session){
   navState.session=session||{authenticated:false,integrations:null};
-  const btn=document.querySelector('#appSidebar [data-nav="logout"] .nav-caption');
-  if(btn)btn.textContent=navState.session.authenticated?'Cerrar sesión':'Conectar Google';
   const logoutBtn=document.querySelector('#appSidebar [data-nav="logout"]');
-  if(logoutBtn)logoutBtn.setAttribute('aria-label',navState.session.authenticated?'Cerrar sesión':'Conectar Google');
+  const logoutLabel=navState.session.authenticated?'Cerrar sesión':'Conectar Google';
+  if(logoutBtn){
+    logoutBtn.setAttribute('aria-label',logoutLabel);
+    logoutBtn.title=logoutLabel;
+    logoutBtn.innerHTML=navSvg(navState.session.authenticated?'logout':'login')+'<span class="nav-caption" aria-hidden="true">'+logoutLabel+'</span>';
+  }
   const user=navState.session.user||{};
+  const profileLabel='Perfil: '+(navState.session.authenticated?(user.email||'Correo no disponible'):'Sin sesión activa');
+  const profile=document.querySelector('#appSidebar [data-nav="profile"]');
+  if(profile){
+    profile.setAttribute('aria-label',profileLabel);
+    profile.removeAttribute('title');
+    const caption=profile.querySelector('.nav-caption');
+    if(caption)caption.textContent=profileLabel;
+  }
+  const chip=document.getElementById('userChip');
+  if(chip)chip.title=profileLabel;
   const avatar=document.getElementById('navProfileAvatar');
   const fallback=document.getElementById('navAvatarFallback');
   if(avatar&&fallback){
@@ -206,28 +209,6 @@ function updateSession(session){
       fallback.classList.remove('is-hidden');
     }
   }
-}
-
-function initWorkspaceCardSizing(){
-  const composer=document.querySelector('.composer-card');
-  const workspace=document.querySelector('.workspace');
-  if(!composer||!workspace)return;
-  let frame=0;
-  const sync=()=>{
-    cancelAnimationFrame(frame);
-    frame=requestAnimationFrame(()=>{
-      const height=Math.ceil(composer.getBoundingClientRect().height);
-      if(height>0)workspace.style.setProperty('--workspace-card-height',height+'px');
-    });
-  };
-  if('ResizeObserver' in window){
-    const observer=new ResizeObserver(sync);
-    observer.observe(composer);
-  }else{
-    window.addEventListener('resize',sync,{passive:true});
-  }
-  window.addEventListener('resize',sync,{passive:true});
-  sync();
 }
 
 function initNavigation(){
@@ -274,7 +255,11 @@ function initNavigation(){
     const tab=btn.getAttribute('data-nav-help-tab');
     if(tab){closeModal();goView('home');document.querySelector('[data-tab="'+tab+'"]')?.click();}
   });
+  document.addEventListener('pointerdown',event=>{
+    if(!event.target.closest('[data-nav="profile"]'))document.querySelector('[data-nav="profile"]')?.classList.remove('is-profile-revealed');
+  });
   document.addEventListener('keydown',event=>{
+    if(event.key==='Escape')document.querySelector('[data-nav="profile"]')?.classList.remove('is-profile-revealed');
     if(event.key==='Escape'&&document.body.classList.contains('is-nav-open'))setMobileOpen(false);
   });
   window.addEventListener('popstate',()=>{
@@ -283,7 +268,6 @@ function initNavigation(){
   });
   updateSession(navState.session);
   applyReminderDefaults();
-  initWorkspaceCardSizing();
   const remembered=safeSessionGet(NAV_VIEW_KEY);
   goView(window.location.pathname==='/categorias'||remembered==='categories'?'categories':'home',false);
 }
