@@ -108,6 +108,10 @@ export async function createGoogleEvent(event) {
   });
 }
 
+export async function getGoogleEvent(googleEventId) {
+  return request(`/api/calendar/events/${encodeURIComponent(googleEventId)}`);
+}
+
 export async function updateGoogleEvent(googleEventId, event) {
   return request(`/api/calendar/events/${encodeURIComponent(googleEventId)}`, {
     method: 'PATCH',

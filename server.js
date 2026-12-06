@@ -36,6 +36,8 @@ const {
   listCalendarEvents,
   revokeToken,
   updateCalendarEvent,
+  getEditableCalendarEvent,
+  eventEditDetails,
 } = require('./src/services/google');
 const { listCalendarMonthEvents } = require('./src/services/google-calendar-month');
 const {
@@ -445,6 +447,22 @@ app.post(
   },
 );
 
+app.get(
+  '/api/calendar/events/:eventId',
+  requireSession,
+  requireGoogleIntegration,
+  calendarUserLimiter,
+  async (req, res, next) => {
+    try {
+      const accessToken = await googleContext(req, res);
+      const event = await getEditableCalendarEvent(accessToken, req.params.eventId);
+      return res.json({ event: eventEditDetails(event, getTimeZone(req)) });
+    } catch (error) {
+      return next(error);
+    }
+  },
+);
+
 app.patch(
   '/api/calendar/events/:eventId',
   requireSession,
@@ -453,15 +471,10 @@ app.patch(
   calendarUserLimiter,
   async (req, res, next) => {
     try {
-      const event = validateEvent(req.body);
       const timeZone = getTimeZone(req);
       const accessToken = await googleContext(req, res);
-      const googleColorId = await resolveEventTypeColor(accessToken, event.category);
-      const updated = await updateCalendarEvent(accessToken, req.params.eventId, { ...event, googleColorId }, timeZone);
-      return res.json({
-        googleEventId: updated.id,
-        htmlLink: updated.htmlLink || '',
-      });
+      const updated = await updateCalendarEvent(accessToken, req.params.eventId, req.body, timeZone, listEventTypes);
+      return res.json({ googleEventId: updated.id, htmlLink: updated.htmlLink || '' });
     } catch (error) {
       return next(error);
     }

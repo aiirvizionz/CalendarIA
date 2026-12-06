@@ -8,6 +8,7 @@ import {
   startGoogleAuth,
 } from './api.js';
 import './navigation.js';
+import { openEventEditor } from './event-editor.js';
 import { manualEventOptions, bindManualEventOptions, resetManualEventOptions } from './manual-event-options.js';
 import { readImage, startAudioCapture } from './media.js';
 
@@ -403,6 +404,9 @@ function renderEvents() {
       openLink.classList.remove('is-hidden');
     }
 
+    const edit = fragment.querySelector('.edit-event');
+    edit.hidden = event.creatorSelf !== true || event.organizerSelf !== true;
+    edit.addEventListener('click', () => openEventEditor(event.id, edit));
     fragment.querySelector('.delete-event').addEventListener('click', () => handleDeleteEvent(event));
     list.appendChild(fragment);
   }
@@ -676,6 +680,10 @@ function bindTabs() {
 }
 
 function bindEvents() {
+  window.addEventListener('calendaria:event-edited', () => {
+    void refreshGoogleEvents({ silent: true });
+    showToast('Evento actualizado en Google Calendar', 'success');
+  });
   bindManualEventOptions({ selectedReminders, setSelectedReminders });
   $('authButton').addEventListener('click', async () => {
     if (state.session.sessionError) {

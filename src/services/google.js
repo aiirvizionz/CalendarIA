@@ -2,7 +2,7 @@
 
 const crypto = require('crypto');
 const config = require('../config');
-const { addMinutesToLocalDateTime } = require('../lib/event');
+const { addMinutesToLocalDateTime, isValidDate, isValidTime, ValidationError } = require('../lib/event');
 
 const GOOGLE_AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token';
@@ -463,16 +463,129 @@ async function createCalendarEvent(accessToken, event, timeZone) {
   return { event: created, duplicate: false };
 }
 
-async function updateCalendarEvent(accessToken, googleEventId, event, timeZone) {
-  const url = `${GOOGLE_CALENDAR_URL}/${encodeURIComponent(googleEventId)}`;
+function editError(message, statusCode, code) {
+  return Object.assign(new Error(message), { statusCode, code });
+}
+
+function assertEditableEvent(event) {
+  if (!event?.id || event.status === 'cancelled' || (event.eventType || 'default') !== 'default'
+    || event.creator?.self !== true || event.organizer?.self !== true || event.locked || event.recurrence?.length) {
+    throw editError('Este evento no se puede editar desde CalendarIA. Abre Google Calendar para modificarlo.', 403, 'EVENT_NOT_EDITABLE');
+  }
+}
+
+async function getEditableCalendarEvent(accessToken, id) {
+  const response = await fetchWithTimeout(GOOGLE_CALENDAR_URL + '/' + encodeURIComponent(id), {
+    headers: { Authorization: 'Bearer ' + accessToken },
+  });
+  if (response.status === 404 || response.status === 410) throw editError('El evento ya no está disponible.', 404, 'EVENT_NOT_FOUND');
+  const event = await readGoogleResponse(response, 'No se pudo consultar el evento');
+  assertEditableEvent(event);
+  return event;
+}
+
+function eventEditDetails(event, fallbackZone) {
+  assertEditableEvent(event);
+  const allDay = Boolean(event.start?.date);
+  const timeZone = event.start?.timeZone || fallbackZone;
+  const local = (boundary) => {
+    if (allDay) return boundary?.date || '';
+    const value = localEventDateTime({start: boundary}, timeZone);
+    return value ? value.date + 'T' + value.time : '';
+  };
+  const raw = String(event.description || '');
+  const marker = /^Categoría: ([a-z0-9]+(?:-[a-z0-9]+)*)\r?\nCreado con CalendarIA\.(?:\r?\n\r?\n|$)/.exec(raw);
+  return {
+    id: event.id,
+    etag: event.etag,
+    title: String(event.summary || ''),
+    allDay,
+    start: local(event.start),
+    end: local(event.end),
+    timeZone,
+    location: String(event.location || ''),
+    description: marker ? raw.slice(marker[0].length) : raw,
+    category: marker?.[1] || '',
+    colorId: String(event.colorId || ''),
+    reminders: Array.isArray(event.reminders?.overrides)
+      ? event.reminders.overrides.map(({method,minutes}) => ({method,minutes})) : [],
+    useDefaultReminders: event.reminders?.useDefault === true,
+    recurring: Boolean(event.recurringEventId),
+    hasGuests: Boolean(event.attendees?.length),
+  };
+}
+
+function buildCalendarEditPatch(event, input, fallbackZone, eventTypes = []) {
+  const current = eventEditDetails(event, fallbackZone);
+  if (!input || typeof input !== 'object' || Array.isArray(input)
+    || typeof input.etag !== 'string' || !current.etag) throw new ValidationError('No se pudo verificar la versión del evento');
+  if (input.etag !== current.etag) throw editError('El evento cambió en Google Calendar. Cierra el editor y vuelve a abrirlo.', 409, 'EVENT_CONFLICT');
+  const allowed = new Set(['etag','title','start','end','location','description','category','reminders','useDefaultReminders']);
+  if (Object.keys(input).some((key) => !allowed.has(key))) throw new ValidationError('La edición contiene campos no permitidos');
+  const patch = {};
+  const has = (key) => Object.hasOwn(input, key);
+  const str = (key,max,required=false) => {
+    const value = input[key];
+    if (typeof value !== 'string' || value.length > max || (required && !value.trim())) throw new ValidationError('Revisa el campo ' + key);
+    return value.trim();
+  };
+  if (has('title')) patch.summary = str('title',120,true);
+  if (has('location')) patch.location = str('location',300);
+  if (has('start') || has('end')) {
+    const start = has('start') ? input.start : current.start;
+    const end = has('end') ? input.end : current.end;
+    const valid = (value) => typeof value === 'string' && (current.allDay
+      ? isValidDate(value)
+      : /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value) && isValidDate(value.slice(0,10)) && isValidTime(value.slice(11)));
+    if (!valid(start) || !valid(end) || end <= start) throw new ValidationError('La fecha y hora de fin deben ser posteriores al inicio');
+    const boundary = (value) => current.allDay ? {date:value} : {dateTime:value+':00',timeZone:current.timeZone};
+    if (start !== current.start) patch.start = boundary(start);
+    if (end !== current.end) patch.end = boundary(end);
+  }
+  let category = current.category;
+  if (has('category')) {
+    const chosen = eventTypes.find((entry) => entry.key === input.category);
+    if (!chosen || !Number.isInteger(chosen.googleColorId) || chosen.googleColorId < 1 || chosen.googleColorId > 11) throw new ValidationError('Selecciona una categoría guardada válida');
+    category = chosen.key;
+    patch.colorId = String(chosen.googleColorId);
+  }
+  if (has('description') || has('category')) {
+    const copy = has('description') ? escapeCalendarText(str('description',2000)) : current.description;
+    patch.description = category ? 'Categoría: ' + category + '\nCreado con CalendarIA.' + (copy ? '\n\n' + copy : '') : copy;
+  }
+  if (has('reminders') || has('useDefaultReminders')) {
+    if (typeof input.useDefaultReminders !== 'boolean') throw new ValidationError('Selecciona un tipo de aviso');
+    if (input.useDefaultReminders) patch.reminders = {useDefault:true};
+    else {
+      if (!Array.isArray(input.reminders) || input.reminders.length > 5 || input.reminders.some((r) => !r || !['popup','email'].includes(r.method) || !Number.isInteger(r.minutes) || r.minutes < 0 || r.minutes > 40320)) {
+        throw new ValidationError('Configura hasta cinco avisos de 0 minutos a 4 semanas');
+      }
+      const seen = new Set();
+      const overrides = input.reminders.map(({method,minutes}) => ({method,minutes})).filter((r) => {
+        const key = r.method + ':' + r.minutes;
+        if (seen.has(key)) return false;
+        seen.add(key); return true;
+      });
+      patch.reminders = {useDefault:false,overrides};
+    }
+  }
+  return patch;
+}
+
+async function updateCalendarEvent(accessToken, googleEventId, input, timeZone, resolveCategories) {
+  const original = await getEditableCalendarEvent(accessToken, googleEventId);
+  // Compare the version before any secondary request. If-Match also protects the write.
+  if (input?.etag !== original.etag) throw editError('El evento cambió en Google Calendar. Cierra el editor y vuelve a abrirlo.', 409, 'EVENT_CONFLICT');
+  const categories = Object.hasOwn(input, 'category') ? await resolveCategories(accessToken) : [];
+  const patch = buildCalendarEditPatch(original, input, timeZone, categories);
+  if (!Object.keys(patch).length) return original;
+  const url = GOOGLE_CALENDAR_URL + '/' + encodeURIComponent(googleEventId) + '?sendUpdates=all';
   const response = await fetchWithTimeout(url, {
     method: 'PATCH',
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(buildCalendarEvent(event, timeZone)),
+    headers: { Authorization: 'Bearer ' + accessToken, 'Content-Type':'application/json', 'If-Match': original.etag },
+    body: JSON.stringify(patch),
   });
+  if (response.status === 412) throw editError('El evento cambió mientras lo editabas. Vuelve a abrirlo.', 409, 'EVENT_CONFLICT');
   return readGoogleResponse(response, 'No se pudo actualizar el evento en Google Calendar');
 }
 
@@ -501,6 +614,9 @@ async function revokeToken(token) {
 
 module.exports = {
   buildCalendarEvent,
+  buildCalendarEditPatch,
+  eventEditDetails,
+  getEditableCalendarEvent,
   createAuthorizationRequest,
   createCalendarEvent,
   deleteCalendarEvent,
