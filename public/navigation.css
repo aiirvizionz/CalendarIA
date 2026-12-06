@@ -511,3 +511,23 @@ html[data-calendar-theme="light"] fieldset {
 .manual-options-status { color: #4f5258; font-size: .75rem; margin: 6px 0 0; }
 .manual-options-status:empty { display: none; }
 @media (max-width: 480px) { .manual-custom-reminder { grid-template-columns: minmax(0,1fr) minmax(0,1.4fr); } .manual-custom-reminder button { grid-column: 1 / -1; } }
+
+/* Event editor, same visual language as the navigation dialogs. */
+.event-edit-dialog { width:min(620px,calc(100% - 24px)); }
+.event-edit-dialog fieldset { padding:0; margin:0; min-width:0; border:0; }
+.event-edit-dialog .edit-field { display:grid; gap:6px; min-width:0; margin-bottom:13px; }
+.event-edit-dialog label { color:var(--nav-dialog-text); font-weight:650; font-size:13px; }
+.event-edit-dialog input,.event-edit-dialog select,.event-edit-dialog textarea { width:100%; min-width:0; box-sizing:border-box; color:var(--nav-dialog-text); background:var(--nav-dialog-bg); border:1px solid var(--nav-dialog-border); border-radius:10px; padding:10px; font:inherit; }
+html[data-calendar-theme="dark"] .event-edit-dialog { color-scheme:dark; }
+html[data-calendar-theme="light"] .event-edit-dialog { color-scheme:light; }
+.event-edit-dialog .edit-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.event-edit-dialog .edit-help { font-size:12px; color:var(--nav-dialog-muted); margin:0 0 10px; }
+.event-edit-dialog #editStatus { color:var(--nav-dialog-text); font-size:13px; }
+.event-edit-dialog #editStatus:empty { display:none; }
+.event-edit-dialog .edit-reminder-row { display:grid; grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto; gap:7px; margin-bottom:8px; }
+.event-edit-dialog .nav-modal-actions { justify-content:flex-end; }
+.event-edit-dialog button:disabled { opacity:.55; cursor:not-allowed; }
+.event-actions { flex-wrap:wrap; justify-content:flex-end; }
+.event-actions .edit-event[hidden] { display:none !important; }
+.events-calendar-day-event .edit-event { margin-left:auto; flex:none; }
+@media(max-width:480px){ .event-edit-dialog .edit-grid {grid-template-columns:minmax(0,1fr);} }

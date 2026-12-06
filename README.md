@@ -149,7 +149,7 @@ Si encuentra una coincidencia, devuelve el evento existente y evita crear una co
 
 ### Edición
 
-El backend incluye un endpoint `PATCH /api/calendar/events/:eventId`, pero la interfaz estable actual **no expone edición de eventos existentes**. La edición desde UI sigue siendo una mejora pendiente.
+La interfaz permite editar eventos propios desde la lista o el calendario mensual: título, inicio, fin, ubicación, descripción, categoría y avisos. Se consultan los datos actuales antes de editar y se envían únicamente los campos modificados con control de versión ETag. Para eventos recurrentes se edita solo la ocurrencia seleccionada, no toda la serie. La conversión entre evento de día completo y evento con hora, y la edición de series completas, se mantienen en Google Calendar.
 
 ---
 
@@ -384,6 +384,7 @@ npm run ci
 - [x] CSP y hardening HTTP.
 - [x] Tests con `node:test` y CI en GitHub Actions.
 - [x] Interfaz responsive.
+- [x] Edición de eventos propios y ocurrencias individuales desde lista/calendario.
 - [x] Creación manual de recurrencias básicas.
 - [x] Duración personalizada de eventos manuales.
 - [x] Eventos de todo el día desde el formulario manual.
@@ -393,7 +394,6 @@ npm run ci
 - [x] Integración opcional de observabilidad con Sentry (requiere DSN configurado).
 
 ### Mejoras pendientes
-- [ ] Edición de eventos existentes desde la interfaz.
 - [ ] Selección de calendario destino.
 - [ ] Sesiones server-side/Redis.
 - [ ] Rate limiting distribuido.

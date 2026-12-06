@@ -116,6 +116,9 @@ function injectUI() {
   $('refreshEventsButton')?.addEventListener('click', () => {
     scheduleReload(550);
   });
+  window.addEventListener('calendaria:event-edited', () => {
+    scheduleReload(550);
+  });
 
   const observer = new MutationObserver(() => {
     if (state.preloadStarted) scheduleReload(700);
@@ -314,6 +317,19 @@ function renderSelectedDay(events) {
     meta.textContent = eventTimeLabel(event) || 'Google Calendar';
     copy.append(title, meta);
     item.append(accent, copy);
+    if (event.creatorSelf === true && event.organizerSelf === true) {
+      const edit = document.createElement('button');
+      edit.type = 'button';
+      edit.className = 'icon-button edit-event';
+      edit.setAttribute('aria-label', 'Editar ' + event.title);
+      edit.title = 'Editar evento';
+      edit.innerHTML = '<svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m14 5 5 5M4 20l4.5-1 11-11a2.8 2.8 0 0 0-4-4l-11 11L4 20Z"/></svg>';
+      edit.addEventListener('click', async () => {
+        const { openEventEditor } = await import('./event-editor.js');
+        openEventEditor(event.id, edit);
+      });
+      item.appendChild(edit);
+    }
     container.appendChild(item);
   }
 }
