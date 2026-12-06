@@ -1,4 +1,5 @@
 import { manualEventOptions, resetManualEventOptions } from './manual-event-options.js';
+import { reviewAdvancedOptions } from './advanced-review.js';
 const BASE_CATEGORY_KEYS = new Set(['examen', 'estudio', 'social', 'presentacion', 'tarea', 'otro']);
 const GOOGLE_EVENT_COLORS = Object.freeze([
   { id: 1, label: 'Lavanda', hex: '#a4bdfc' },
@@ -879,7 +880,7 @@ async function saveCustomEvent(input, button, busyLabel) {
   try {
     const result = await request('/api/calendar/events', {
       method: 'POST',
-      body: JSON.stringify(validateEventInput(input)),
+      body: JSON.stringify({...validateEventInput(input),calendarId:document.getElementById('calendarDestination')?.value||'primary'}),
     });
     showToast(
       result?.duplicate
@@ -925,12 +926,15 @@ async function handleReviewConfirm(event) {
 
   event.preventDefault();
   event.stopImmediatePropagation();
+  let advanced;
+  try { advanced = reviewAdvancedOptions(); } catch (error) { showToast(error.message, 'error'); return; }
   const saved = await saveCustomEvent({
     title: $('reviewTitleInput')?.value.trim() || '',
     date: $('reviewDateInput')?.value || '',
     time: $('reviewTimeInput')?.value || '',
     category,
     reminders: selectedReminders('review'),
+    ...advanced,
   }, $('confirmReviewButton'), 'Guardando…');
 
   if (!saved) return;

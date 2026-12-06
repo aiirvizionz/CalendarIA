@@ -20,6 +20,8 @@ const state = {
   monthRequests: new Map(),
   reloadTimer: null,
   preloadStarted: false,
+  accountGeneration: 0,
+  accountKey: '',
 };
 
 function $(id) { return document.getElementById(id); }
@@ -116,6 +118,16 @@ function injectUI() {
   $('refreshEventsButton')?.addEventListener('click', () => {
     scheduleReload(550);
   });
+  window.addEventListener('calendaria:session-updated', (event) => {
+    const session = event.detail;
+    const key = session?.authenticated ? (session.csrfToken || session.user?.email || 'authenticated') : '';
+    if (key === state.accountKey) return;
+    state.accountKey = key; state.accountGeneration++;
+    state.monthCache.clear(); state.monthRequests.clear(); state.selectedDate = '';
+    if (state.mode === 'calendar') renderCalendar();
+    if (key) scheduleReload(150);
+  });
+  window.addEventListener('calendaria:calendar-changed', () => {state.monthCache.clear();scheduleReload(100);});
   window.addEventListener('calendaria:event-edited', () => {
     scheduleReload(550);
   });
@@ -171,7 +183,7 @@ function moveMonth(delta) {
 function scheduleReload(delay = 400) {
   window.clearTimeout(state.reloadTimer);
   state.reloadTimer = window.setTimeout(() => {
-    void loadMonth(state.month, { force: true, showLoading: false });
+    void loadMonth(state.month, { force: true, showLoading: false }).catch(()=>{});
   }, delay);
 }
 
@@ -189,6 +201,7 @@ function renderLoadError() {
 
 async function loadMonth(date, { force = false, showLoading = false } = {}) {
   const key = monthKey(date);
+  const accountGeneration = state.accountGeneration;
   if (state.monthRequests.has(key)) return state.monthRequests.get(key);
   if (!force && state.monthCache.has(key)) return state.monthCache.get(key);
   if (showLoading && !state.monthCache.has(key)) renderLoading();
@@ -202,14 +215,15 @@ async function loadMonth(date, { force = false, showLoading = false } = {}) {
       if (!response.ok) throw new Error('No se pudieron cargar los eventos');
       const payload = await response.json();
       const events = Array.isArray(payload?.events) ? payload.events : [];
+      if (accountGeneration !== state.accountGeneration) return [];
       state.monthCache.set(key, events);
       if (state.mode === 'calendar' && monthKey(state.month) === key) renderCalendar();
       return events;
     } catch (error) {
-      if (state.mode === 'calendar' && monthKey(state.month) === key && !state.monthCache.has(key)) renderLoadError();
+      if (accountGeneration === state.accountGeneration && state.mode === 'calendar' && monthKey(state.month) === key && !state.monthCache.has(key)) renderLoadError();
       throw error;
     } finally {
-      state.monthRequests.delete(key);
+      if (accountGeneration === state.accountGeneration) state.monthRequests.delete(key);
     }
   })();
 

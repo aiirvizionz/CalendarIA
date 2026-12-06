@@ -36,10 +36,12 @@ const {
   listCalendarEvents,
   revokeToken,
   updateCalendarEvent,
+  listWritableCalendars,
   getEditableCalendarEvent,
   eventEditDetails,
 } = require('./src/services/google');
 const { listCalendarMonthEvents } = require('./src/services/google-calendar-month');
+const { syncCalendar, acceptNotification, releaseSync } = require('./src/services/calendar-sync');
 const {
   listEventTypes,
   replaceEventTypes,
@@ -132,16 +134,16 @@ async function googleContext(req, res) {
     const context = await ensureAccessToken(req.session);
     if (context.refreshed) {
       const oldRefreshToken = req.session.refreshToken;
-      req.session = setSession(res, context.session);
+      req.session = await setSession(res, context.session);
       if (context.session.refreshToken !== oldRefreshToken) {
-        setGoogleGrant(res, { sub: req.session.user.sub, email: req.session.user.email, refreshToken: context.session.refreshToken });
+        const previousGrant = await readGoogleGrant(req);
+        await setGoogleGrant(res, { ...(previousGrant?.sub === req.session.user.sub && previousGrant._redisId ? {_redisId:previousGrant._redisId} : {}), sub: req.session.user.sub, email: req.session.user.email, refreshToken: context.session.refreshToken });
       }
     }
     return context.accessToken;
   } catch (error) {
     if (error.code === 'GOOGLE_AUTH_EXPIRED') {
-      clearSession(req, res);
-      clearGoogleGrant(res);
+      try { await clearSession(req, res); } catch {} try { await clearGoogleGrant(res, req); } catch { /* Preserve the original auth error. */ }
     }
     throw error;
   }
@@ -214,7 +216,8 @@ app.get('/terms', (req, res) => {
 });
 
 app.get('/api/session', async (req, res, next) => {
-  const session = readSession(req);
+  let session;
+  try { session = await readSession(req); } catch (error) { return next(error); }
   if (!session) {
     return res.json({
       authenticated: false,
@@ -226,16 +229,16 @@ app.get('/api/session', async (req, res, next) => {
     if (config.integrations.google) {
       const context = await ensureAccessToken(session);
       if (context.refreshed) {
-        req.session = setSession(res, context.session);
+        req.session = await setSession(res, context.session);
         if (context.session.refreshToken !== session.refreshToken) {
-          setGoogleGrant(res, { sub: session.user.sub, email: session.user.email, refreshToken: context.session.refreshToken });
+          const previousGrant = await readGoogleGrant(req);
+          await setGoogleGrant(res, { ...(previousGrant?.sub === session.user.sub && previousGrant._redisId ? {_redisId:previousGrant._redisId} : {}), sub: session.user.sub, email: session.user.email, refreshToken: context.session.refreshToken });
         }
       }
     }
   } catch (error) {
     if (error.code === 'GOOGLE_AUTH_EXPIRED') {
-      clearSession(req, res);
-      clearGoogleGrant(res);
+      try { await clearSession(req, res); } catch {} try { await clearGoogleGrant(res, req); } catch { /* Preserve the original auth error. */ }
       return res.json({ authenticated: false, authExpired: true, integrations: config.integrations });
     }
     return next(error);
@@ -245,6 +248,7 @@ app.get('/api/session', async (req, res, next) => {
     authenticated: true,
     integrations: config.integrations,
     csrfToken: session.csrfToken,
+    features: { calendarDestinations: config.features.calendarDestinations, incrementalSync: config.features.incrementalSync },
     user: {
       name: session.user.name,
       email: session.user.email,
@@ -253,11 +257,11 @@ app.get('/api/session', async (req, res, next) => {
   });
 });
 
-app.get('/api/auth/google/start', requireGoogleIntegration, (req, res, next) => {
+app.get('/api/auth/google/start', requireGoogleIntegration, async (req, res, next) => {
   try {
     const authorization = createAuthorizationRequest();
     const authorizationUrl = new URL(authorization.url);
-    if (!readGoogleGrant(req)) authorizationUrl.searchParams.set('prompt', 'consent');
+    if (!(await readGoogleGrant(req)) || config.features.calendarDestinations) authorizationUrl.searchParams.set('prompt', 'consent');
     setOAuthState(res, {
       state: authorization.state,
       verifier: authorization.verifier,
@@ -271,7 +275,8 @@ app.get('/api/auth/google/start', requireGoogleIntegration, (req, res, next) => 
 
 app.get('/api/auth/google/callback', requireGoogleIntegration, async (req, res) => {
   const oauthState = readOAuthState(req);
-  const savedGrant = readGoogleGrant(req);
+  let savedGrant;
+  try { savedGrant = await readGoogleGrant(req); } catch { return res.redirect('/?auth=error'); }
   clearOAuthState(res);
 
   try {
@@ -296,7 +301,7 @@ app.get('/api/auth/google/callback', requireGoogleIntegration, async (req, res) 
     const refreshToken = tokens.refresh_token
       || (savedGrant?.sub === user.sub ? savedGrant.refreshToken : '');
 
-    setSession(res, {
+    await setSession(res, {
       user: {
         sub: user.sub,
         name: user.name || user.email,
@@ -310,7 +315,8 @@ app.get('/api/auth/google/callback', requireGoogleIntegration, async (req, res) 
     });
 
     if (refreshToken) {
-      setGoogleGrant(res, {
+      await setGoogleGrant(res, {
+        ...(savedGrant?.sub === user.sub && savedGrant._redisId ? { _redisId: savedGrant._redisId } : {}),
         sub: user.sub,
         email: user.email,
         refreshToken,
@@ -333,17 +339,19 @@ app.get('/api/auth/google/callback', requireGoogleIntegration, async (req, res) 
   }
 });
 
-app.post('/api/auth/logout', requireSession, requireCsrf, (req, res) => {
-  clearSession(req, res);
-  res.status(204).end();
+app.post('/api/auth/logout', requireSession, requireCsrf, async (req, res, next) => {
+  try { await clearSession(req, res); await releaseSync(req.session); return res.status(204).end(); } catch(error){return next(error);}
 });
 
-app.post('/api/auth/google/disconnect', requireSession, requireCsrf, async (req, res) => {
-  const token = req.session.refreshToken || req.session.accessToken;
-  clearSession(req, res);
-  clearGoogleGrant(res);
-  await revokeToken(token);
-  res.status(204).end();
+app.post('/api/auth/google/disconnect', requireSession, requireCsrf, async (req, res, next) => {
+  try {
+    const token = req.session.refreshToken || req.session.accessToken;
+    await clearSession(req, res);
+    await clearGoogleGrant(res, req);
+    await releaseSync(req.session);
+    await revokeToken(token);
+    return res.status(204).end();
+  } catch(error){return next(error);}
 });
 
 app.post(
@@ -398,6 +406,19 @@ app.put(
   },
 );
 
+app.get('/api/calendar/destinations', requireSession, requireGoogleIntegration, calendarUserLimiter, async(req,res,next)=>{
+  if(!config.features.calendarDestinations)return res.json({enabled:false,calendars:[{id:'primary',name:'Calendario principal'}]});
+  try{const accessToken=await googleContext(req,res);return res.json({enabled:true,calendars:await listWritableCalendars(accessToken)});}catch(error){return next(error);}
+});
+app.post('/api/calendar/sync', requireSession, requireCsrf, requireGoogleIntegration, calendarUserLimiter, async(req,res,next)=>{
+  if(!config.features.incrementalSync)return res.json({enabled:false,changed:false});
+  try{return res.json(await syncCalendar(req.session,await googleContext(req,res)));}catch(error){return next(error);}
+});
+app.post('/api/calendar/webhook',(req,res)=>{
+  if(!config.features.incrementalSync||!config.features.calendarWebhooks)return res.sendStatus(404);
+  return res.sendStatus(acceptNotification(req.headers)?204:403);
+});
+
 app.get(
   '/api/calendar/events',
   requireSession,
@@ -435,11 +456,15 @@ app.post(
       const timeZone = getTimeZone(req);
       const accessToken = await googleContext(req, res);
       const googleColorId = await resolveEventTypeColor(accessToken, event.category);
-      const result = await createCalendarEvent(accessToken, { ...event, googleColorId }, timeZone);
+      const calendarId = req.body.calendarId == null ? 'primary' : req.body.calendarId;
+      if (typeof calendarId !== 'string' || !calendarId || calendarId.length > 1024) throw new ValidationError('Calendario destino inválido');
+      if (calendarId !== 'primary' && (!config.features.calendarDestinations || !(await listWritableCalendars(accessToken)).some(c => c.id === calendarId))) throw new ValidationError('El calendario destino no está disponible para escritura');
+      const result = await createCalendarEvent(accessToken, { ...event, googleColorId }, timeZone, calendarId);
       return res.status(result.duplicate ? 200 : 201).json({
         googleEventId: result.event.id,
         htmlLink: result.event.htmlLink || '',
         duplicate: Boolean(result.duplicate),
+        calendarId,
       });
     } catch (error) {
       return next(error);
@@ -519,13 +544,12 @@ if (sentryEnabled) {
   Sentry.setupExpressErrorHandler(app);
 }
 
-app.use((error, req, res, next) => {
+app.use(async (error, req, res, next) => {
   if (res.headersSent) return next(error);
   // A revoked Google access token may fail during an API call even before its
   // reported expiry. Clear both encrypted cookies so reconnection works immediately.
   if (error?.code === 'GOOGLE_AUTH_EXPIRED') {
-    clearSession(req, res);
-    clearGoogleGrant(res);
+    try { await clearSession(req, res); } catch {} try { await clearGoogleGrant(res, req); } catch { /* The error response must still finish. */ }
   }
 
   const reportedStatus = Number(error.statusCode || error.status);
@@ -536,6 +560,7 @@ app.use((error, req, res, next) => {
     || 'INTERNAL_ERROR';
   const safeMessage = code === 'GOOGLE_REFRESH_UNAVAILABLE'
     ? 'Google no pudo renovar la conexión temporalmente. Espera un momento y vuelve a intentarlo.'
+    : code === 'REDIS_UNAVAILABLE' ? 'El servicio compartido no está disponible temporalmente. Intenta de nuevo.'
     : statusCode < 500
       ? (error.type === 'entity.parse.failed' ? 'El cuerpo JSON de la solicitud es inválido' : error.message)
       : 'Ocurrió un error interno. Intenta nuevamente.';

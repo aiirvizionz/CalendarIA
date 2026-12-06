@@ -1,0 +1,20 @@
+{
+  "id": "/",
+  "name": "CalendarIA · Agenda inteligente",
+  "short_name": "CalendarIA",
+  "description": "Crea y revisa eventos para Google Calendar.",
+  "lang": "es-MX",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#08090b",
+  "theme_color": "#08090b",
+  "icons": [
+    {
+      "src": "/assets/calendaria-logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

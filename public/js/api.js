@@ -3,6 +3,7 @@ import './event-categories-ui.js';
 import './event-categories-save.js';
 import './multi-event-ui.js';
 import './shared-footer.js';
+import './roadmap-client.js';
 
 // Progressive UI enhancements. They are intentionally not awaited so a visual
 // enhancement can never prevent the main CalendarIA application from starting.
@@ -101,10 +102,14 @@ export async function listGoogleEvents() {
   return request('/api/calendar/events');
 }
 
+export async function listCalendarDestinations() { return request('/api/calendar/destinations'); }
+export async function checkCalendarSync() { return request('/api/calendar/sync', {method:'POST',body:'{}'}); }
+export function selectedCalendarDestination() { return document.getElementById('calendarDestination')?.value || 'primary'; }
+
 export async function createGoogleEvent(event) {
   return request('/api/calendar/events', {
     method: 'POST',
-    body: JSON.stringify(event),
+    body: JSON.stringify({...event,calendarId: event.calendarId || selectedCalendarDestination()}),
   });
 }
 

@@ -68,6 +68,14 @@ const config = Object.freeze({
     replaysOnErrorSampleRate: sampleRate('SENTRY_REPLAYS_ON_ERROR_SAMPLE_RATE', isProduction ? 1 : 0),
   }),
   integrations,
+  features: Object.freeze({
+    calendarDestinations: readEnv('ENABLE_CALENDAR_DESTINATIONS') === 'true',
+    incrementalSync: readEnv('ENABLE_INCREMENTAL_SYNC') === 'true',
+    calendarWebhooks: readEnv('ENABLE_CALENDAR_WEBHOOKS') === 'true',
+    redisSessions: readEnv('ENABLE_REDIS_SESSIONS') === 'true',
+    distributedRateLimit: readEnv('ENABLE_DISTRIBUTED_RATE_LIMIT') === 'true',
+  }),
+  redis: Object.freeze({ url: readEnv('UPSTASH_REDIS_REST_URL'), token: readEnv('UPSTASH_REDIS_REST_TOKEN') }),
   sessionSecret,
   sessionKey: crypto.createHash('sha256').update(sessionSecret).digest(),
   aiLimits: Object.freeze({

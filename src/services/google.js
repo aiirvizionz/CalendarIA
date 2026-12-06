@@ -10,6 +10,25 @@ const GOOGLE_REVOKE_URL = 'https://oauth2.googleapis.com/revoke';
 const GOOGLE_USERINFO_URL = 'https://openidconnect.googleapis.com/v1/userinfo';
 const GOOGLE_CALENDAR_URL = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
 const OAUTH_SCOPES = ['openid', 'email', 'profile', 'https://www.googleapis.com/auth/calendar.events'];
+if (config.features.calendarDestinations) OAUTH_SCOPES.push('https://www.googleapis.com/auth/calendar.calendarlist.readonly');
+function calendarEventsUrl(calendarId = 'primary') {
+  return 'https://www.googleapis.com/calendar/v3/calendars/' + encodeURIComponent(calendarId) + '/events';
+}
+async function listWritableCalendars(accessToken) {
+  const result = [];
+  let pageToken = '';
+  for (let page = 0; page < 20; page++) {
+    const query = new URLSearchParams({ minAccessRole: 'writer', maxResults: '250', showHidden: 'false' });
+    if (pageToken) query.set('pageToken',pageToken);
+    const response = await fetchWithTimeout('https://www.googleapis.com/calendar/v3/users/me/calendarList?' + query, { headers: { Authorization: 'Bearer ' + accessToken } });
+    if (response.status === 403) throw editError('Autoriza la lectura de tu lista de calendarios al volver a conectar Google.',403,'CALENDAR_LIST_PERMISSION_REQUIRED');
+    const data = await readGoogleResponse(response, 'No se pudieron consultar los calendarios');
+    for (const item of data.items || []) if (item.id && ['owner','writer'].includes(item.accessRole)) result.push({id:item.primary?'primary':item.id,name:normalizeModelSafeText(item.summaryOverride||item.summary||'Calendario'),primary:Boolean(item.primary)});
+    pageToken = data.nextPageToken || '';
+    if (!pageToken) return result;
+  }
+  throw editError('Hay demasiados calendarios para enumerar.',502,'CALENDAR_LIST_LIMIT');
+}
 const DEFAULT_TIMEOUT_MS = 15000;
 const CALENDAR_PAGE_SIZE = 2500;
 const MAX_CALENDAR_EVENTS = 5000;
@@ -334,14 +353,14 @@ function selectUpcomingOwnedEvents(expandedEvents, recurrenceById = new Map(), n
   return events;
 }
 
-async function listCalendarPages(accessToken, query, maxEvents = MAX_CALENDAR_EVENTS) {
+async function listCalendarPages(accessToken, query, maxEvents = MAX_CALENDAR_EVENTS, calendarId = 'primary') {
   const events = [];
   let pageToken = '';
 
   do {
     const params = new URLSearchParams(query);
     if (pageToken) params.set('pageToken', pageToken);
-    const response = await fetchWithTimeout(`${GOOGLE_CALENDAR_URL}?${params.toString()}`, {
+    const response = await fetchWithTimeout(`${calendarEventsUrl(calendarId)}?${params.toString()}`, {
       headers: { Authorization: `Bearer ${accessToken}` },
     });
     const payload = await readGoogleResponse(response, 'No se pudieron obtener los eventos de Google Calendar');
@@ -420,7 +439,7 @@ function utcSearchWindow(date) {
   };
 }
 
-async function findDuplicateCalendarEvent(accessToken, event, timeZone) {
+async function findDuplicateCalendarEvent(accessToken, event, timeZone, calendarId = 'primary') {
   const targetKey = `${normalizeEventTitle(event.title)}|${event.date}|${event.allDay ? 'all-day' : event.time}`;
   const window = utcSearchWindow(event.date);
   const candidates = await listCalendarPages(accessToken, {
@@ -432,7 +451,7 @@ async function findDuplicateCalendarEvent(accessToken, event, timeZone) {
     timeMax: window.timeMax,
     timeZone,
     maxResults: String(CALENDAR_PAGE_SIZE),
-  }, CALENDAR_PAGE_SIZE);
+  }, CALENDAR_PAGE_SIZE, calendarId);
 
   return candidates.find((candidate) => {
     if (candidate?.creator?.self !== true || (candidate?.eventType || 'default') !== 'default') return false;
@@ -447,11 +466,11 @@ async function findDuplicateCalendarEvent(accessToken, event, timeZone) {
   }) || null;
 }
 
-async function createCalendarEvent(accessToken, event, timeZone) {
-  const duplicate = await findDuplicateCalendarEvent(accessToken, event, timeZone);
+async function createCalendarEvent(accessToken, event, timeZone, calendarId = 'primary') {
+  const duplicate = await findDuplicateCalendarEvent(accessToken, event, timeZone, calendarId);
   if (duplicate) return { event: duplicate, duplicate: true };
 
-  const response = await fetchWithTimeout(GOOGLE_CALENDAR_URL, {
+  const response = await fetchWithTimeout(calendarEventsUrl(calendarId), {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${accessToken}`,
@@ -614,6 +633,7 @@ async function revokeToken(token) {
 
 module.exports = {
   buildCalendarEvent,
+  listWritableCalendars,
   buildCalendarEditPatch,
   eventEditDetails,
   getEditableCalendarEvent,

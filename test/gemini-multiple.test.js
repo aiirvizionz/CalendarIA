@@ -39,7 +39,7 @@ test('construye un schema de arreglo para múltiples eventos sin exponer claves 
   assert.match(payload.system_instruction, /fecha límite/i);
   assert.match(payload.system_instruction, /30 eventos/i);
   assert.doesNotMatch(payload.system_instruction, /examen-2/);
-  assert.equal(payload.generation_config.max_output_tokens, 4096);
+  assert.equal(payload.generation_config.max_output_tokens, 8192);
 });
 
 test('traduce cada token opaco a la clave real correspondiente', () => {

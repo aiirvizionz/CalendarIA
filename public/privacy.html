@@ -34,7 +34,7 @@
         <p class="eyebrow">Privacidad y datos</p>
         <h1>Política de privacidad</h1>
         <p class="lead">Esta política explica cómo CalendarIA accede, utiliza, almacena y comparte información cuando utilizas la aplicación, conectas tu cuenta de Google o empleas las funciones de inteligencia artificial.</p>
-        <p class="updated">Última actualización: 17 de septiembre de 2026</p>
+        <p class="updated">Última actualización: 5 de diciembre de 2026</p>
       </header>
 
       <section>
@@ -84,7 +84,7 @@
         <p>Este contenido se envía a Gemini únicamente para extraer una propuesta estructurada de un evento. La solicitud de CalendarIA utiliza la opción <code>store: false</code>. Esta configuración expresa la intención de no almacenar la interacción mediante esa función de la API; el tratamiento que realice Google como proveedor se rige adicionalmente por sus propias condiciones y políticas.</p>
 
         <h3>Datos técnicos</h3>
-        <p>CalendarIA utiliza temporalmente la dirección IP del cliente para aplicar límites de solicitudes y prevención básica de abuso. Los contadores de rate limiting de la versión estable se mantienen en memoria del proceso y no forman una base de datos persistente de usuarios.</p>
+        <p>CalendarIA utiliza temporalmente la dirección IP del cliente para aplicar límites de solicitudes y prevención básica de abuso. Los contadores de rate limiting se mantienen por defecto en memoria. Si se habilita Redis, se usan identificadores derivados mediante HMAC y contadores con expiración; no se guardan direcciones IP en texto claro.</p>
         <p>El servidor genera identificadores aleatorios de solicitud y de análisis. Los logs pueden incluir información operativa como códigos de error, estado HTTP, modelo de IA utilizado, etapa del fallo e identificadores técnicos de correlación.</p>
         <p>Los logs de CalendarIA no están diseñados para registrar deliberadamente el texto analizado, imágenes, audio, tokens OAuth, refresh tokens, claves de API ni títulos de eventos.</p>
         <p>Cuando la observabilidad con Sentry está habilitada, CalendarIA puede enviar excepciones, metadatos técnicos de diagnóstico, trazas de rendimiento muestreadas y sesiones de interfaz muestreadas. La configuración evita enviar PII por defecto, filtra cabeceras sensibles como <code>Authorization</code>, cookies y tokens CSRF, y no adjunta cuerpos de solicitud ni query strings a los errores del servidor. En Session Replay, el texto, los campos de entrada y los recursos multimedia se enmascaran o bloquean antes del envío.</p>
@@ -113,11 +113,11 @@
         <h2>4. Almacenamiento y retención</h2>
 
         <h3>Eventos de Google Calendar</h3>
-        <p>CalendarIA no mantiene una base de datos propia de eventos y no persiste eventos en <code>localStorage</code>. Google Calendar es la fuente de verdad de la agenda. Los eventos creados permanecen en la cuenta de Google del usuario conforme a su configuración y a las políticas de Google hasta que sean eliminados.</p>
+        <p>CalendarIA no mantiene una base de datos propia de eventos y no persiste eventos en <code>localStorage</code>. Google Calendar es la fuente de verdad de la agenda. La sincronización opcional utiliza cursores y metadatos de canales temporales en memoria; la aplicación instalable no guarda eventos ni respuestas de API para uso sin conexión. Los eventos creados permanecen en la cuenta de Google del usuario conforme a su configuración y a las políticas de Google hasta que sean eliminados.</p>
         <p>El frontend elimina claves heredadas de versiones anteriores de CalendarIA cuando están presentes, pero no utiliza esas claves como almacenamiento actual de la agenda.</p>
 
         <h3>Cookie de sesión</h3>
-        <p>La implementación estable actual no utiliza una base de datos de sesiones server-side. La sesión se conserva en una cookie llamada <code>calendaria_session</code>, protegida con <code>HttpOnly</code> y cifrada/autenticada por el servidor mediante <strong>AES-256-GCM</strong>.</p>
+        <p>Por defecto CalendarIA no utiliza una base de datos de sesiones server-side. Si se habilita el almacenamiento Redis, el navegador conserva solo referencias opacas cifradas y las credenciales de sesión se almacenan cifradas en el servidor, con la misma duración máxima. La sesión se conserva en una cookie llamada <code>calendaria_session</code>, protegida con <code>HttpOnly</code> y cifrada/autenticada por el servidor mediante <strong>AES-256-GCM</strong>.</p>
         <p>El contenido cifrado de esa cookie puede incluir:</p>
         <ul>
           <li>identificador, nombre, correo y fotografía del perfil de Google;</li>
@@ -130,7 +130,7 @@
         <p>La cookie de sesión tiene una duración máxima configurada de <strong>30 días</strong>. El JavaScript de la página no puede leerla porque utiliza <code>HttpOnly</code>. En producción también utiliza <code>Secure</code> y <code>SameSite=Lax</code>.</p>
 
         <h3>Concesión persistente de Google</h3>
-        <p>CalendarIA utiliza una segunda cookie llamada <code>calendaria_google_grant</code>, también <code>HttpOnly</code> y cifrada con AES-256-GCM. Esta cookie puede contener el identificador de Google, el correo electrónico y el refresh token de la concesión autorizada.</p>
+        <p>CalendarIA utiliza una segunda cookie llamada <code>calendaria_google_grant</code>, también <code>HttpOnly</code> y cifrada con AES-256-GCM. En el modo predeterminado esta cookie puede contener el identificador de Google, el correo electrónico y el refresh token de la concesión autorizada. En modo Redis contiene una referencia opaca a esos datos cifrados.</p>
         <p>Su duración máxima configurada es de <strong>180 días</strong>. Se utiliza para poder reutilizar la concesión autorizada y reducir solicitudes innecesarias de consentimiento cuando Google no devuelve un refresh token nuevo.</p>
         <p><strong>Cerrar sesión en CalendarIA elimina la cookie de sesión, pero no elimina automáticamente esta concesión persistente ni equivale a revocar el acceso de Google.</strong></p>
 
@@ -154,6 +154,7 @@
           <li><strong>Google Calendar API:</strong> consulta y gestión de eventos solicitada por el usuario.</li>
           <li><strong>Google Gemini API:</strong> análisis del texto, imagen o audio que el usuario envía directamente para generar una propuesta de evento.</li>
           <li><strong>Render:</strong> infraestructura de alojamiento y ejecución del servidor.</li>
+          <li><strong>Redis REST (Upstash, opcional):</strong> almacenamiento cifrado de sesiones y concesiones de Google, con expiración, y contadores temporales de límites de solicitudes. No almacena eventos ni contenido enviado a Gemini.</li>
           <li><strong>Sentry:</strong> monitoreo de errores, rendimiento y Session Replay muestreado con controles de privacidad para diagnosticar fallos de la aplicación.</li>
           <li><strong>Google Fonts:</strong> entrega de las fuentes utilizadas por la interfaz; al solicitar estos recursos, el navegador se comunica directamente con infraestructura de Google y pueden procesarse metadatos normales de conexión conforme a las políticas de Google.</li>
         </ul>

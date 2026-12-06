@@ -1,3 +1,4 @@
+import { mountAdvancedReview } from './advanced-review.js';
 import { readImage } from './media.js';
 
 const GOOGLE_EVENT_COLORS = Object.freeze({
@@ -188,7 +189,8 @@ function validateEvent(event) {
 
   if (!title || title.length > 120) throw new Error('Cada evento necesita un título válido');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error(`Revisa la fecha de “${title}”`);
-  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new Error(`Revisa la hora de “${title}”`);
+  const advanced = event.readAdvanced?.() || {};
+  if (!advanced.allDay && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new Error(`Revisa la hora de “${title}”`);
   if (!state.eventTypes.some((type) => type.key === category)) throw new Error(`Selecciona una categoría válida para “${title}”`);
 
   return {
@@ -197,6 +199,7 @@ function validateEvent(event) {
     time,
     category,
     reminders: Array.isArray(event.reminders) ? event.reminders : [],
+    ...advanced,
   };
 }
 
@@ -300,7 +303,9 @@ function renderMultiReview() {
     categoryField.appendChild(categoryControl);
 
     fields.append(titleField, dateField, timeField, categoryField);
-    card.append(header, fields);
+    const advancedRoot=document.createElement('div');
+    event.readAdvanced=mountAdvancedReview(advancedRoot,event,time,{includeReminders:true,disabled:Boolean(event.saved)});
+    card.append(header, fields, advancedRoot);
     list.appendChild(card);
   });
 
@@ -321,6 +326,7 @@ function showMultiReview(events, eventTypes) {
     time: String(event?.time || ''),
     category: String(event?.category || ''),
     reminders: Array.isArray(event?.reminders) ? [...event.reminders] : [],
+    allDay: event.allDay === true, durationMinutes: event.durationMinutes, location: event.location, description: event.description, recurrence: event.recurrence,
     include: true,
     saved: false,
   }));
@@ -375,8 +381,9 @@ async function saveMultipleEvents() {
   if (!pending.length) return;
 
   let validated;
+  const calendarId = document.getElementById('calendarDestination')?.value || 'primary';
   try {
-    validated = pending.map((event) => ({ source: event, event: validateEvent(event) }));
+    validated = pending.map((event) => ({ source: event, event: {...validateEvent(event), calendarId} }));
   } catch (error) {
     showToast(errorMessage(error), 'error');
     return;

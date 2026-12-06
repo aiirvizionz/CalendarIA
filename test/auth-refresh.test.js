@@ -65,5 +65,5 @@ test('dos paneles comparten la misma renovación de token en curso',async(t)=>{
 });
 test('el servidor invalida las cookies si Calendar API también rechaza el token',()=>{
   const source=fs.readFileSync(require.resolve('../server'),'utf8');
-  assert.match(source,/error\?\.code === 'GOOGLE_AUTH_EXPIRED'[\s\S]*clearSession\(req, res\);[\s\S]*clearGoogleGrant\(res\);/);
+  assert.match(source,/error\?\.code === 'GOOGLE_AUTH_EXPIRED'[\s\S]*await clearSession\(req, res\);[\s\S]*await clearGoogleGrant\(res, req\);/);
 });

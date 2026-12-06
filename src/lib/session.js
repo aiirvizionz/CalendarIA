@@ -2,6 +2,7 @@
 
 const crypto = require('crypto');
 const config = require('../config');
+const { redisCommand } = require('./redis-rest');
 
 const SESSION_COOKIE = 'calendaria_session';
 const OAUTH_COOKIE = 'calendaria_oauth';
@@ -84,7 +85,11 @@ function clearCookie(res, name, options = {}) {
 }
 
 function readSession(req) {
-  const session = readEncryptedCookie(req, SESSION_COOKIE);
+  if (config.features.redisSessions) return readRemoteCookie(req, SESSION_COOKIE, 'session').then(validateSession);
+  return validateSession(readEncryptedCookie(req, SESSION_COOKIE));
+}
+
+function validateSession(session) {
   if (!session || session.expiresAt <= Date.now() || !session.user?.sub || !session.csrfToken) {
     return null;
   }
@@ -96,14 +101,16 @@ function setSession(res, session) {
     ...session,
     expiresAt: Date.now() + SESSION_MAX_AGE_MS,
   };
+  if (config.features.redisSessions) return writeRemoteCookie(res, SESSION_COOKIE, 'session', storedSession, SESSION_MAX_AGE_SECONDS);
   setEncryptedCookie(res, SESSION_COOKIE, storedSession, {
     maxAge: SESSION_MAX_AGE_SECONDS,
   });
   return storedSession;
 }
 
-function clearSession(_req, res) {
+function clearSession(req, res) {
   clearCookie(res, SESSION_COOKIE);
+  if (config.features.redisSessions) return removeRemoteCookie(req, SESSION_COOKIE, 'session');
 }
 
 function setOAuthState(res, payload) {
@@ -124,7 +131,10 @@ function clearOAuthState(res) {
 }
 
 function readGoogleGrant(req) {
-  const grant = readEncryptedCookie(req, GOOGLE_GRANT_COOKIE);
+  if (config.features.redisSessions) return readRemoteCookie(req, GOOGLE_GRANT_COOKIE, 'grant').then(validateGrant);
+  return validateGrant(readEncryptedCookie(req, GOOGLE_GRANT_COOKIE));
+}
+function validateGrant(grant) {
   if (!grant || grant.expiresAt <= Date.now() || !grant.sub || !grant.refreshToken) {
     return null;
   }
@@ -136,37 +146,64 @@ function setGoogleGrant(res, grant) {
     sub: grant.sub,
     email: grant.email || '',
     refreshToken: grant.refreshToken,
+    ...(grant._redisId ? { _redisId: grant._redisId } : {}),
     expiresAt: Date.now() + GOOGLE_GRANT_MAX_AGE_MS,
   };
+  if (config.features.redisSessions) return writeRemoteCookie(res, GOOGLE_GRANT_COOKIE, 'grant', storedGrant, GOOGLE_GRANT_MAX_AGE_SECONDS);
   setEncryptedCookie(res, GOOGLE_GRANT_COOKIE, storedGrant, {
     maxAge: GOOGLE_GRANT_MAX_AGE_SECONDS,
   });
   return storedGrant;
 }
 
-function clearGoogleGrant(res) {
+function clearGoogleGrant(res, req) {
   clearCookie(res, GOOGLE_GRANT_COOKIE);
+  if (config.features.redisSessions && req) return removeRemoteCookie(req, GOOGLE_GRANT_COOKIE, 'grant');
 }
 
+// Redis holds encrypted credentials; the browser only receives an encrypted opaque ID.
+function remoteKey(kind,id){ return 'calendaria:v1:'+kind+':'+id; }
+function validRemoteId(id){return typeof id==='string' && /^[a-f0-9]{64}$/.test(id);}
+async function readRemoteCookie(req,name,kind){
+  const ref=readEncryptedCookie(req,name);
+  if(!validRemoteId(ref?.id)||ref.kind!==kind)return null;
+  const raw=await redisCommand(['GET',remoteKey(kind,ref.id)]);
+  const value=decrypt(raw);
+  return value?{...value,_redisId:ref.id}:null;
+}
+async function writeRemoteCookie(res,name,kind,value,ttl){
+  const existing=validRemoteId(value._redisId);
+  const id=existing?value._redisId:crypto.randomBytes(32).toString('hex');
+  const payload={...value};delete payload._redisId;
+  const command=['SET',remoteKey(kind,id),encrypt(payload),'EX',String(ttl),...(existing?['XX']:[])];
+  if(await redisCommand(command)!=='OK')throw Object.assign(new Error('La sesión dejó de estar disponible. Conecta Google de nuevo.'),{statusCode:401,code:'AUTH_REQUIRED'});
+  setEncryptedCookie(res,name,{id,kind},{maxAge:ttl});
+  return {...payload,_redisId:id};
+}
+async function removeRemoteCookie(req,name,kind){
+  const ref=readEncryptedCookie(req,name);
+  if(validRemoteId(ref?.id)&&ref.kind===kind)await redisCommand(['DEL',remoteKey(kind,ref.id)]);
+}
 function createCsrfToken() {
   return crypto.randomBytes(32).toString('base64url');
 }
 
-function requireSession(req, res, next) {
-  const session = readSession(req);
-  if (!session) {
-    return res.status(401).json({ error: { code: 'AUTH_REQUIRED', message: 'Inicia sesión con Google para continuar' } });
-  }
-  req.session = session;
-  return next();
+async function requireSession(req, res, next) {
+  try {
+    const session = await readSession(req);
+    if (!session) return res.status(401).json({ error: { code: 'AUTH_REQUIRED', message: 'Inicia sesión con Google para continuar' } });
+    req.session = session;
+    return next();
+  } catch(error) { return next(error); }
 }
 
 function requireCsrf(req, res, next) {
   const received = String(req.get('x-csrf-token') || '');
   const expected = String(req.session?.csrfToken || '');
-  const valid = received.length === expected.length
-    && received.length > 0
-    && crypto.timingSafeEqual(Buffer.from(received), Buffer.from(expected));
+  const receivedBytes = Buffer.from(received), expectedBytes = Buffer.from(expected);
+  const valid = receivedBytes.length === expectedBytes.length
+    && receivedBytes.length > 0
+    && crypto.timingSafeEqual(receivedBytes, expectedBytes);
 
   if (!valid) {
     return res.status(403).json({ error: { code: 'CSRF_INVALID', message: 'La solicitud de seguridad expiró. Recarga la página.' } });

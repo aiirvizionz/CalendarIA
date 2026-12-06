@@ -41,7 +41,7 @@ test('la política divulga el uso esencial y actual de datos de Google', () => {
 
 test('la política mantiene fecha actualizada y canal público de contacto', () => {
   const policy = readPublicFile('privacy.html');
-  assert.match(policy, /Última actualización: 17 de septiembre de 2026/);
+  assert.match(policy, /Última actualización: 5 de diciembre de 2026/);
   assert.match(policy, /https:\/\/github\.com\/aiirvizionz\/CalendarIA\/issues/);
   assert.match(policy, /David Alejandro Lopez Huerta/);
 });

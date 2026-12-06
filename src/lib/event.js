@@ -134,6 +134,11 @@ function normalizeAiEvent(input) {
     time: input.hora,
     category: input.categoria,
     reminders: input.recordatorios,
+    allDay: input.todo_el_dia,
+    durationMinutes: input.todo_el_dia === true ? undefined : input.duracion_minutos,
+    location: input.ubicacion,
+    description: input.descripcion,
+    recurrence: input.repeticion && input.repeticion.frecuencia !== 'none' ? { frequency: input.repeticion.frecuencia, interval: input.repeticion.intervalo, count: input.repeticion.ocurrencias || undefined } : undefined,
   });
 }
 

@@ -531,3 +531,11 @@ html[data-calendar-theme="light"] .event-edit-dialog { color-scheme:light; }
 .event-actions .edit-event[hidden] { display:none !important; }
 .events-calendar-day-event .edit-event { margin-left:auto; flex:none; }
 @media(max-width:480px){ .event-edit-dialog .edit-grid {grid-template-columns:minmax(0,1fr);} }
+
+.calendar-destination-field:not([hidden]){padding:10px 20px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;border-bottom:1px solid #d5d1ca;color:#191b20;font-size:12px;flex:none;}
+.calendar-destination-field select{max-width:100%;min-width:0;flex:1;background:#fff;color:#191b20;border:1px solid #bbb7b0;border-radius:8px;padding:7px;}
+.calendar-destination-field small{width:100%;color:#565960;}
+.advanced-review-field{display:grid;gap:5px;margin:9px 0;color:#191b20;font-size:13px;}
+.advanced-review-field[hidden]{display:none!important;}
+.advanced-review-field input:not([type=checkbox]),.advanced-review-field select,.advanced-review-field textarea{min-width:0;box-sizing:border-box;width:100%;padding:8px;border:1px solid #bcb8b2;background:#fff;color:#191b20;border-radius:8px;}
+.advanced-review-field input[type=checkbox]{width:17px;height:17px;accent-color:#17191d;}

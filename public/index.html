@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#08090b">
+  <link rel="manifest" href="/manifest.webmanifest">
   <meta name="description" content="CalendarIA convierte texto, imágenes y voz en eventos revisables para Google Calendar.">
   <link rel="canonical" href="https://calendaria.dev/">
 
@@ -35,7 +36,7 @@
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/footer.css">
   <link rel="stylesheet" href="/dark-theme.css">
-  <link rel="stylesheet" href="/navigation.css?v=6">
+  <link rel="stylesheet" href="/navigation.css?v=7">
 </head>
 <body>
   <div class="ambient ambient-one" aria-hidden="true"></div>
@@ -64,6 +65,7 @@
   <main class="app-shell">
     <section class="workspace" aria-label="Agenda de CalendarIA">
       <div class="composer-card">
+        <div id="calendarDestinationField" class="calendar-destination-field" hidden><label for="calendarDestination">Guardar en</label><select id="calendarDestination"><option value="primary">Calendario principal</option></select><small id="calendarDestinationStatus" role="status"></small></div>
         <div class="tabs" role="tablist" aria-label="Método de creación">
           <button class="tab is-active" id="tabManual" type="button" role="tab" aria-selected="true" aria-controls="panelManual" data-tab="manual">
             <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 4.2-1 10.6-10.6a2 2 0 0 0 0-2.8l-.4-.4a2 2 0 0 0-2.8 0L5 15.8 4 20Zm10.2-13.2 3 3M4 4h6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -274,6 +276,7 @@
                 <label class="choice"><input type="checkbox" value="10080"><span>1 semana</span></label>
               </div>
             </fieldset>
+            <div id="reviewAdvancedOptions"></div>
             <div class="form-actions">
               <button id="cancelReviewButton" class="button button-ghost" type="button">Descartar</button>
               <button id="confirmReviewButton" class="button button-primary" type="button">Guardar evento</button>
@@ -341,5 +344,6 @@
 
   <script type="module" src="/js/app.js"></script>
   <script type="module" src="/js/sentry-client.js"></script>
+  <script type="module" src="/js/pwa.js"></script>
 </body>
 </html>

@@ -174,6 +174,15 @@ function buildEventSchema(categoryContext) {
       titulo: { ...EVENT_SCHEMA.properties.titulo },
       fecha: { ...EVENT_SCHEMA.properties.fecha },
       hora: { ...EVENT_SCHEMA.properties.hora },
+      todo_el_dia: { type: 'boolean', description: 'Verdadero solo si se indica todo el día' },
+      duracion_minutos: { type: 'integer', description: 'Duración explícita, 60 por defecto, 0 si todo el día' },
+      ubicacion: { type: 'string', description: 'Ubicación explícita o cadena vacía' },
+      descripcion: { type: 'string', description: 'Detalles explícitos o cadena vacía' },
+      repeticion: { type: 'object', additionalProperties: false, properties: {
+        frecuencia: { type: 'string', enum: ['none','daily','weekly','monthly','yearly'] },
+        intervalo: { type: 'integer' },
+        ocurrencias: { type: 'integer', description: '0 cuando no se indica límite' },
+      }, required: ['frecuencia','intervalo','ocurrencias'] },
       categoria: {
         type: 'string',
         enum: categoryContext.categories.map((category) => category.token),
@@ -184,7 +193,7 @@ function buildEventSchema(categoryContext) {
         items: { ...EVENT_SCHEMA.properties.recordatorios.items },
       },
     },
-    required: [...EVENT_SCHEMA.required],
+    required: [...EVENT_SCHEMA.required, 'todo_el_dia','duracion_minutos','ubicacion','descripcion','repeticion'],
   };
 }
 
@@ -245,7 +254,10 @@ function buildPrompt(timeZone, categoryContext = buildCategoryContext(), mode = 
   instructions.push(
     'Resuelve expresiones relativas como hoy, mañana o el próximo viernes usando la fecha y zona indicadas.',
     'Devuelve la hora estrictamente como HH:MM de 24 horas, sin segundos ni zona horaria.',
-    'Si no existe una hora explícita, usa 09:00.',
+    'Si no existe una hora explícita, usa 09:00, salvo si se pide todo el día: marca todo_el_dia, hora vacía y duracion_minutos 0.',
+    'Extrae duración explícita o calcula la diferencia entre inicio y fin explícitos; 60 por defecto. No inventes detalles.',
+    'Extrae recurrencia explícita con frecuencia daily, weekly, monthly o yearly, intervalo 1 a 99 y ocurrencias 2 a 365 o 0 si no se indica fin. Si no se pide repetir, frecuencia none, intervalo 1, ocurrencias 0.',
+    'Extrae ubicación y descripción explícitas de hasta 300 y 2000 caracteres; cadenas vacías si no se indican.',
     'Extrae recordatorios únicamente cuando el contenido pida de forma explícita un aviso anticipado mediante expresiones como avísame, recuérdame, dime, notifícame, alerta, avisar, recordar o recordatorio.',
     'Convierte cada anticipación solicitada a minutos: por ejemplo, 2 horas antes son 120, 1 día antes son 1440 y 1 semana antes son 10080.',
     'Si una sola anticipación combina unidades, conviértela a un único total de minutos. Devuelve como máximo 5 recordatorios y cada valor debe estar entre 0 y 40320 minutos.',
@@ -478,7 +490,7 @@ function buildInteractionRequest(request, timeZone, eventTypes) {
     },
     store: false,
     generation_config: {
-      max_output_tokens: mode === 'multiple' ? 4096 : 512,
+      max_output_tokens: mode === 'multiple' ? 8192 : 1536,
       thinking_level: 'minimal',
       thinking_summaries: 'none',
     },

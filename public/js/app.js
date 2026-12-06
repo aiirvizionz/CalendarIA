@@ -9,6 +9,7 @@ import {
 } from './api.js';
 import './navigation.js';
 import { openEventEditor } from './event-editor.js';
+import { mountAdvancedReview, reviewAdvancedOptions } from './advanced-review.js';
 import { manualEventOptions, bindManualEventOptions, resetManualEventOptions } from './manual-event-options.js';
 import { readImage, startAudioCapture } from './media.js';
 
@@ -533,6 +534,7 @@ function eventFromReviewForm() {
     time: $('reviewTimeInput').value,
     category: $('reviewCategoryInput').value,
     reminders: selectedReminders('review'),
+    ...reviewAdvancedOptions(),
   };
 }
 
@@ -551,6 +553,7 @@ function showReview(event) {
   $('reviewTimeInput').value = event.time || '';
   $('reviewCategoryInput').selectedIndex = -1;
   setSelectedReminders('review', Array.isArray(event.reminders) ? event.reminders : []);
+  mountAdvancedReview($('reviewAdvancedOptions'), state.pendingEvent, $('reviewTimeInput'));
   $('panelManual').classList.add('is-hidden');
   $('panelAi').classList.add('is-hidden');
   $('panelAudio').classList.add('is-hidden');

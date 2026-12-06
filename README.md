@@ -103,7 +103,7 @@ Las categorías se personalizan por usuario y sus preferencias se guardan en Sup
 - 1 día
 - 1 semana
 
-Los cinco avisos anteriores son accesos rápidos. El formulario manual admite avisos personalizados entre 0 y 40320 minutos. La duración predeterminada es de 60 minutos; los eventos de todo el día abarcan una fecha completa. La descripción conserva la referencia a CalendarIA y permite añadir texto propio. Estas opciones avanzadas están disponibles en la creación manual; no se amplía el contrato de Gemini en esta etapa.
+Los cinco avisos anteriores son accesos rápidos. El formulario manual admite avisos personalizados entre 0 y 40320 minutos. La duración predeterminada es de 60 minutos; los eventos de todo el día abarcan una fecha completa. La descripción conserva la referencia a CalendarIA y permite añadir texto propio. Estas opciones avanzadas están disponibles en la creación manual y en las propuestas de Gemini, que requieren revisión antes de guardar.
 
 ---
 
@@ -155,7 +155,7 @@ La interfaz permite editar eventos propios desde la lista o el calendario mensua
 
 ## Sesión, OAuth y cookies
 
-La documentación anterior describía incorrectamente un almacenamiento de sesión server-side. La implementación estable actual funciona así:
+El modo predeterminado utiliza cookies cifradas; la alternativa Redis server-side es opcional. El modo predeterminado funciona así:
 
 ### `calendaria_session`
 
@@ -243,7 +243,7 @@ La versión estable utiliza límites **en memoria del proceso**:
 - IA: 20 solicitudes/15 min/usuario;
 - Calendar API: 30 solicitudes/minuto/usuario.
 
-Estos límites no se comparten entre múltiples instancias y se reinician cuando reinicia el proceso. Redis sigue siendo una mejora pendiente para rate limiting y sesiones distribuidas.
+Por defecto los límites siguen en memoria. El modo distribuido opcional usa Redis REST con incremento y expiración atómicos; cuando está activado falla de forma controlada si Redis no está disponible.
 
 ### Gemini
 
@@ -393,12 +393,25 @@ npm run ci
 - [x] Extracción de varios eventos a partir de una imagen.
 - [x] Integración opcional de observabilidad con Sentry (requiere DSN configurado).
 
-### Mejoras pendientes
-- [ ] Selección de calendario destino.
-- [ ] Sesiones server-side/Redis.
-- [ ] Rate limiting distribuido.
-- [ ] Sincronización incremental con `syncToken` o webhooks.
-- [ ] PWA como funcionalidad estable.
+### Fases 3–9: implementación y activación
+
+- Interpretación avanzada de Gemini: duración, día completo, ubicación, descripción y repetición explícita; revisables en propuestas individuales y múltiples.
+- Selección de destino para crear eventos: opcional; la agenda sigue mostrando el calendario principal.
+- PWA: manifest y service worker; operaciones de calendario requieren Internet, sin caché de datos privados.
+- Sincronización incremental: consulta metadatos con syncToken, paginación y recuperación HTTP 410; si cambia algo, se vuelve a leer la agenda de Google. No guarda copias de eventos.
+- Sesiones server-side y rate limiting distribuido: adaptador Redis REST opcional, claves de sesión opacas, datos cifrados y expiración.
+- Webhooks: canales de Google Calendar para detectar cambios del calendario principal; verificación de token y recurso. Registro bajo demanda, duración solicitada de una hora y renovación mientras la app está en uso. Estado en memoria, no compartido entre instancias; el polling incremental sigue siendo el mecanismo de recuperación.
+
+| Variable (Render) | Por defecto | Activación |
+| --- | --- | --- |
+| ENABLE_CALENDAR_DESTINATIONS | false | Configurar y verificar previamente el scope calendar.calendarlist.readonly en Google Auth Platform; después reconectar Google. |
+| ENABLE_INCREMENTAL_SYNC | false | true activa comprobación periódica mientras la app está visible (90 s). |
+| ENABLE_CALENDAR_WEBHOOKS | false | true junto con incremental y HTTPS público. Validar registro de canales y recepción en producción. |
+| ENABLE_REDIS_SESSIONS | false | true con URL/token de Redis REST; reconectar Google, porque las cookies anteriores no migran. |
+| ENABLE_DISTRIBUTED_RATE_LIMIT | false | true con URL/token de Redis REST. |
+| UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN | no configuradas | Configurar como secretos de Render. No incluir en el repositorio. |
+
+Redis almacena sesión y concesión cifradas, con TTL de 30/180 días; no almacena eventos. El modo predeterminado no cambia OAuth ni sesiones. No habilitar modos opcionales hasta realizar pruebas de integración y revisar las políticas públicas de proveedores. No se ha validado la instalación PWA en todos los navegadores ni el registro real de canales.
 
 ---
 
