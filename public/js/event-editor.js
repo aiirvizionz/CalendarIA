@@ -11,7 +11,12 @@ function shiftDate(date, days) {
   return d.getUTCFullYear() + '-' + pad(d.getUTCMonth()+1) + '-' + pad(d.getUTCDate());
 }
 function status(message) { $('editStatus').textContent = message; }
-function close() { if (!$('editSave').disabled || !active?.saving) dialog.close(); }
+function close() { if (!active?.saving) dialog.close(); }
+function syncReminderVisibility() {
+  const visible = $('editReminderMode').value === 'custom';
+  $('editCustomReminders').hidden = !visible;
+  $('editCustomReminders').querySelectorAll('input, select').forEach(control => { control.disabled = !visible; });
+}
 
 function init() {
   if (dialog) return;
@@ -33,7 +38,7 @@ function init() {
   $('editCancel').addEventListener('click',close);
   dialog.addEventListener('cancel',e=>{if(active?.saving)e.preventDefault();});
   dialog.addEventListener('close',()=>{const trigger=active?.trigger; active=null; generation++; if(trigger?.isConnected)trigger.focus();});
-  $('editReminderMode').addEventListener('change',()=>{ $('editCustomReminders').hidden = $('editReminderMode').value !== 'custom'; });
+  $('editReminderMode').addEventListener('change',syncReminderVisibility);
   $('editAddReminder').addEventListener('click',()=>addReminder({method:'popup',minutes:10}));
   $('editForm').addEventListener('submit',save);
   window.addEventListener('calendaria:session-expired',()=>{if(dialog.open)dialog.close();});
@@ -48,6 +53,7 @@ function addReminder(value) {
   row.querySelector('input').value=String(value.minutes);
   row.querySelector('button').addEventListener('click',()=>{row.remove();$('editAddReminder').disabled=false;});
   rows.appendChild(row);
+  syncReminderVisibility();
   $('editAddReminder').disabled=rows.children.length>=5;
 }
 function populate(event) {
@@ -66,6 +72,7 @@ function populate(event) {
   $('editReminderRows').replaceChildren();
   $('editAddReminder').disabled=false;
   for(const reminder of event.reminders.slice(0,5)) addReminder(reminder);
+  syncReminderVisibility();
   $('editReminderSummary').textContent=event.useDefaultReminders?'Avisos predeterminados de Google':event.reminders.length?event.reminders.map(r=>(r.method==='email'?'Correo':'Notificación')+' · '+r.minutes+' min antes').join(' · '):'Sin avisos';
   $('editScope').textContent=(event.recurring?'Solo se modificará esta ocurrencia, no toda la serie. ':'Los cambios se guardarán directamente en Google Calendar. ')+(event.hasGuests?'Google puede enviar notificaciones a los invitados.':'');
 }
@@ -77,7 +84,14 @@ export async function openEventEditor(id,trigger) {
   active={trigger,saving:false};
   $('editFields').disabled=true;
   $('editSave').disabled=true;
+  $('editForm').reset();
+  $('editReminderRows').replaceChildren();
+  $('editCustomReminders').hidden=true;
+  $('editCategory').replaceChildren(new Option('Conservar categoría y color actuales',''));
+  $('editReminderSummary').textContent='';
+  $('editZone').textContent='';
   $('editScope').textContent='';
+  $('editCancel').disabled=false; $('editClose').disabled=false;
   status('Cargando información del evento…');
   dialog.showModal();
   try {
