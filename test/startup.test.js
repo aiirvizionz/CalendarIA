@@ -80,6 +80,66 @@ test('producción inicia sin proveedores externos y reporta estado degradado', a
   });
 });
 
+test('sirve el sitemap, las URLs canónicas y las directivas de indexación', async (t) => {
+  const port = 41000 + Math.floor(Math.random() * 10000);
+  const localOrigin = `http://127.0.0.1:${port}`;
+  const processState = startServer({
+    ...process.env,
+    NODE_ENV: 'test',
+    PORT: String(port),
+    APP_BASE_URL: localOrigin,
+  });
+  t.after(() => processState.child.kill('SIGTERM'));
+  await waitForServer(processState);
+
+  const origin = 'https://calendaria.dev';
+  const publicPages = ['/', '/welcome', '/privacy.html', '/terms.html'];
+  const sitemap = await fetch(`${localOrigin}/sitemap.xml`);
+  assert.equal(sitemap.status, 200);
+  assert.match(sitemap.headers.get('content-type'), /(?:application|text)\/xml/);
+  const locations = [...(await sitemap.text()).matchAll(/<loc>([^<]+)<\/loc>/g)];
+  assert.deepEqual(locations.map((match) => match[1]), publicPages.map((page) => origin + page));
+
+  const robots = await fetch(`${localOrigin}/robots.txt`);
+  assert.equal(robots.status, 200);
+  assert.match(robots.headers.get('content-type'), /text\/plain/);
+  assert.ok((await robots.text()).includes(`Sitemap: ${origin}/sitemap.xml`));
+
+  for (const page of publicPages) {
+    const response = await fetch(localOrigin + page, { redirect: 'manual' });
+    assert.equal(response.status, 200, page);
+    assert.equal(response.headers.get('x-robots-tag'), null, page);
+    const html = await response.text();
+    assert.ok(html.includes(`rel="canonical" href="${origin}${page}"`), page);
+    assert.ok(html.includes(`property="og:url" content="${origin}${page}"`), page);
+    assert.ok(html.includes('property="og:image:type" content="image/png"'), page);
+  }
+
+  const home = await (await fetch(localOrigin)).text();
+  const jsonLd = JSON.parse(home.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+  assert.deepEqual(jsonLd['@graph'].map((entry) => entry['@type']), ['WebSite', 'WebApplication']);
+
+  for (const [alias, target] of [
+    ['/index.html', '/'],
+    ['/welcome.html?ref=footer', '/welcome?ref=footer'],
+    ['/privacy', '/privacy.html'],
+    ['/terms', '/terms.html'],
+  ]) {
+    const response = await fetch(localOrigin + alias, { redirect: 'manual' });
+    assert.equal(response.status, 301, alias);
+    assert.equal(response.headers.get('location'), target, alias);
+  }
+
+  for (const route of ['/categorias', '/offline.html', '/?auth=success', '/api/session', '/health']) {
+    const response = await fetch(localOrigin + route);
+    assert.equal(response.status, 200, route);
+    assert.equal(response.headers.get('x-robots-tag'), 'noindex', route);
+  }
+
+  const unknownPage = await fetch(`${localOrigin}/pagina-inexistente`, { headers: { Accept: 'text/html' } });
+  assert.equal(unknownPage.status, 404);
+});
+
 test('acepta temporalmente los nombres históricos de Gemini y Google Client ID', () => {
   const code = `
     const config = require('./src/config');

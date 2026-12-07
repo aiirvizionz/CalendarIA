@@ -15,7 +15,6 @@ test('las URLs públicas usan calendaria.dev y no el dominio de Render', () => {
     'public/welcome.html',
     'public/privacy.html',
     'render.yaml',
-    'scripts/patch-open-graph.js',
   ];
 
   for (const file of files) {

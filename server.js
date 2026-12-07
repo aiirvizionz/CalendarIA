@@ -87,6 +87,9 @@ function requestContext(req, res, next) {
   req.requestId = crypto.randomUUID();
   res.setHeader('X-Request-Id', req.requestId);
   if (req.path.startsWith('/api/')) res.setHeader('Cache-Control', 'no-store');
+  if (req.path === '/' && Object.hasOwn(req.query, 'auth')) {
+    res.setHeader('X-Robots-Tag', 'noindex');
+  }
   next();
 }
 
@@ -182,6 +185,10 @@ const calendarUserLimiter = createRateLimiter({
 
 app.use(securityHeaders);
 app.use(requestContext);
+app.use(['/api', '/health', '/categorias', '/offline.html', '/service-worker.js', '/manifest.webmanifest'], (req, res, next) => {
+  res.setHeader('X-Robots-Tag', 'noindex');
+  next();
+});
 app.use(publicLimiter);
 app.use('/api', express.json({ limit: '12mb', strict: true, type: 'application/json' }));
 
@@ -203,16 +210,6 @@ app.get('/api/observability/config', (req, res) => {
     replaysSessionSampleRate: config.sentry.replaysSessionSampleRate,
     replaysOnErrorSampleRate: config.sentry.replaysOnErrorSampleRate,
   });
-});
-
-app.get('/welcome', (req, res) => {
-  res.setHeader('Cache-Control', 'no-cache');
-  return res.sendFile(path.join(publicDir, 'welcome.html'));
-});
-
-app.get('/terms', (req, res) => {
-  res.setHeader('Cache-Control', 'no-cache');
-  return res.sendFile(path.join(publicDir, 'terms.html'));
 });
 
 app.get('/api/session', async (req, res, next) => {
@@ -523,18 +520,37 @@ app.delete(
   },
 );
 
+function servePage(fileName) {
+  return (req, res) => {
+    res.setHeader('Cache-Control', 'no-cache');
+    res.sendFile(path.join(publicDir, fileName));
+  };
+}
+
+function redirectToPage(pathname) {
+  return (req, res) => {
+    const queryStart = req.originalUrl.indexOf('?');
+    const query = queryStart === -1 ? '' : req.originalUrl.slice(queryStart);
+    res.redirect(301, pathname + query);
+  };
+}
+
+app.get('/', servePage('index.html'));
+app.get('/categorias', servePage('index.html'));
+app.get('/welcome', servePage('welcome.html'));
+app.get('/privacy.html', servePage('privacy.html'));
+app.get('/terms.html', servePage('terms.html'));
+app.get('/index.html', redirectToPage('/'));
+app.get('/welcome.html', redirectToPage('/welcome'));
+app.get('/privacy', redirectToPage('/privacy.html'));
+app.get('/terms', redirectToPage('/terms.html'));
+
 app.use(express.static(publicDir, {
   dotfiles: 'deny',
   index: false,
   maxAge: 0,
   etag: true,
 }));
-
-app.get('*', (req, res, next) => {
-  if (!req.accepts('html')) return next();
-  res.setHeader('Cache-Control', 'no-cache');
-  return res.sendFile(path.join(publicDir, 'index.html'));
-});
 
 app.use((req, res) => {
   res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Recurso no encontrado' } });
