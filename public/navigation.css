@@ -217,8 +217,7 @@ html[data-calendar-theme="light"] fieldset {
   .nav-divider { margin-inline: auto; }
 }
 
-/* The desktop workspace fits between the actual header and footer.
-   Its height is a ceiling, never a measurement of the event list. */
+/* The composer follows its content; only the independent event list is bounded. */
 .workspace { align-items: start; }
 .workspace > .composer-card,
 .workspace > .events-card {
@@ -253,16 +252,16 @@ html[data-calendar-theme="light"] fieldset {
     display: flex;
     flex-direction: column;
     box-sizing: border-box;
-    height: 100dvh;
-    min-height: 0;
-    overflow: hidden;
+    height: auto;
+    min-height: 100dvh;
+    overflow-y: auto;
   }
   body:not(.is-categories-view) > .site-header {
     flex: 0 0 auto;
     min-height: 72px;
   }
   body:not(.is-categories-view) > .app-shell {
-    flex: 1 1 0;
+    flex: 1 0 auto;
     min-height: 0;
     padding-block: 4px 10px;
   }
@@ -273,30 +272,18 @@ html[data-calendar-theme="light"] fieldset {
     padding-block: 10px;
   }
   .workspace {
-    --workspace-card-height: min(600px, 100%);
-    height: var(--workspace-card-height);
-    grid-template-rows: minmax(0, 1fr);
-    align-items: stretch;
+    height: auto;
+    grid-template-rows: auto;
+    align-items: start;
   }
-  .workspace > .composer-card,
   .workspace > .events-card {
-    height: 100% !important;
+    --workspace-card-height: min(600px, 78dvh);
+    height: var(--workspace-card-height) !important;
     min-height: 0 !important;
-    max-height: 100% !important;
+    max-height: var(--workspace-card-height) !important;
     overflow: hidden !important;
-    align-self: stretch;
   }
-  .composer-card > .panel-wrap {
-    flex: 1 1 0;
-    min-height: 0;
-    min-width: 0;
-    overflow-y: auto;
-    overflow-x: hidden;
-    padding-block: 22px;
-    scrollbar-width: thin;
-  }
-  .composer-card .panel,
-  .composer-card .review-panel { min-height: 0; }
+  .composer-card > .panel-wrap { padding-block: 22px; }
   .composer-card .field { margin-bottom: 18px; }
 }
 /* Stacked screens retain normal page scrolling and natural composer height. */
@@ -532,10 +519,28 @@ html[data-calendar-theme="light"] .event-edit-dialog { color-scheme:light; }
 .events-calendar-day-event .edit-event { margin-left:auto; flex:none; }
 @media(max-width:480px){ .event-edit-dialog .edit-grid {grid-template-columns:minmax(0,1fr);} }
 
-.calendar-destination-field:not([hidden]){padding:10px 20px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;border-bottom:1px solid #d5d1ca;color:#191b20;font-size:12px;flex:none;}
-.calendar-destination-field select{max-width:100%;min-width:0;flex:1;background:#fff;color:#191b20;border:1px solid #bbb7b0;border-radius:8px;padding:7px;}
-.calendar-destination-field small{width:100%;color:#565960;}
+
+
 .advanced-review-field{display:grid;gap:5px;margin:9px 0;color:#191b20;font-size:13px;}
 .advanced-review-field[hidden]{display:none!important;}
 .advanced-review-field input:not([type=checkbox]),.advanced-review-field select,.advanced-review-field textarea{min-width:0;box-sizing:border-box;width:100%;padding:8px;border:1px solid #bcb8b2;background:#fff;color:#191b20;border-radius:8px;}
 .advanced-review-field input[type=checkbox]{width:17px;height:17px;accent-color:#17191d;}
+
+/* Content-driven creation card, identical in both themes and all viewports. */
+.workspace > .composer-card {
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  align-self: start;
+  overflow: visible !important;
+}
+.composer-card > .panel-wrap {
+  flex: 0 0 auto;
+  height: auto;
+  min-height: 0;
+  max-height: none;
+  min-width: 0;
+  overflow: visible;
+}
+.composer-card .panel,
+.composer-card .review-panel { min-height: 0 !important; max-height: none; }

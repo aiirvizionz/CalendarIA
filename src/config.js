@@ -69,7 +69,6 @@ const config = Object.freeze({
   }),
   integrations,
   features: Object.freeze({
-    calendarDestinations: readEnv('ENABLE_CALENDAR_DESTINATIONS') === 'true',
     incrementalSync: readEnv('ENABLE_INCREMENTAL_SYNC') === 'true',
     calendarWebhooks: readEnv('ENABLE_CALENDAR_WEBHOOKS') === 'true',
     redisSessions: readEnv('ENABLE_REDIS_SESSIONS') === 'true',

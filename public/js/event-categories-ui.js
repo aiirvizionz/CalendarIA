@@ -880,7 +880,7 @@ async function saveCustomEvent(input, button, busyLabel) {
   try {
     const result = await request('/api/calendar/events', {
       method: 'POST',
-      body: JSON.stringify({...validateEventInput(input),calendarId:document.getElementById('calendarDestination')?.value||'primary'}),
+      body: JSON.stringify({...validateEventInput(input),calendarId:'primary'}),
     });
     showToast(
       result?.duplicate

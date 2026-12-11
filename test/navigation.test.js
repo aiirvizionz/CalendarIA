@@ -48,18 +48,17 @@ test('menú móvil usa hamburger sin borde y una X animada dentro del drawer',()
   assert.match(styles,/\.site-header > \.brand\s*\{\s*display:\s*none\s*!important/);
   assert.match(styles,/\.mobile-drawer-close\s*\{[\s\S]*right:\s*18px/);
 });
-test('la pantalla principal de escritorio limita la altura al espacio real disponible',()=>{
+test('el formulario crece con su contenido y la agenda mantiene su scroll independiente',()=>{
   const nav=read('public/js/navigation.js');
   const styles=read('public/navigation.css');
   assert.doesNotMatch(nav,/initWorkspaceCardSizing|composer\.getBoundingClientRect/);
-  assert.match(styles,/body:not\(\.is-categories-view\)\s*\{[^}]*height:\s*100dvh;[^}]*overflow:\s*hidden/);
-  assert.match(styles,/body:not\(\.is-categories-view\) > \.app-shell\s*\{[^}]*flex:\s*1 1 0;[^}]*min-height:\s*0/);
-  assert.match(styles,/--workspace-card-height:\s*min\(600px, 100%\)/);
-  assert.match(styles,/\.workspace > \.composer-card,\s*\.workspace > \.events-card\s*\{[^}]*inset:\s*auto\s*!important/);
-  assert.match(styles,/\.workspace > \.composer-card,\s*\.workspace > \.events-card\s*\{[^}]*height:\s*100%\s*!important/);
+  assert.match(styles,/body:not\(\.is-categories-view\)\s*\{[^}]*height:\s*auto;[^}]*overflow-y:\s*auto/);
+  assert.match(styles,/body:not\(\.is-categories-view\) > \.app-shell\s*\{[^}]*flex:\s*1 0 auto/);
+  assert.match(styles,/\.workspace > \.events-card\s*\{[^}]*--workspace-card-height:\s*min\(600px, 78dvh\)/);
+  assert.match(styles,/\.workspace > \.composer-card\s*\{[^}]*height:\s*auto\s*!important;[^}]*max-height:\s*none\s*!important;[^}]*overflow:\s*visible\s*!important/);
+  assert.match(styles,/\.composer-card > \.panel-wrap\s*\{[^}]*flex:\s*0 0 auto;[^}]*overflow:\s*visible/);
   assert.match(styles,/\.events-card > \.events-list,\s*\.events-card > \.events-calendar-view\s*\{[^}]*overflow-y:\s*auto\s*!important/);
   assert.match(styles,/\.events-list \.event-card \{ flex: 0 0 auto; \}/);
-  assert.match(styles,/\.workspace > \.composer-card\s*\{[^}]*height:\s*auto\s*!important/);
 });
 test('el correo de perfil usa su ancho de contenido en escritorio y se adapta en móvil',()=>{
   const styles=read('public/navigation.css');

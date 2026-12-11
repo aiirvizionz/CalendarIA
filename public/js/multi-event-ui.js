@@ -381,9 +381,8 @@ async function saveMultipleEvents() {
   if (!pending.length) return;
 
   let validated;
-  const calendarId = document.getElementById('calendarDestination')?.value || 'primary';
   try {
-    validated = pending.map((event) => ({ source: event, event: {...validateEvent(event), calendarId} }));
+    validated = pending.map((event) => ({ source: event, event: {...validateEvent(event), calendarId: 'primary'} }));
   } catch (error) {
     showToast(errorMessage(error), 'error');
     return;

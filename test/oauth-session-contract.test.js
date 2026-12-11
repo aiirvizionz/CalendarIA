@@ -8,7 +8,7 @@ const path = require('node:path');
 const serverSource = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
 
 test('el inicio OAuth solo fuerza consentimiento si no existe una autorización persistente', () => {
-  assert.match(serverSource, /if \(!\(await readGoogleGrant\(req\)\) \|\| config\.features\.calendarDestinations\) authorizationUrl\.searchParams\.set\('prompt', 'consent'\);/);
+  assert.match(serverSource, /if \(!\(await readGoogleGrant\(req\)\)\) authorizationUrl\.searchParams\.set\('prompt', 'consent'\);/);
 });
 
 test('cerrar sesión no revoca Google y desconectar sí lo hace', () => {

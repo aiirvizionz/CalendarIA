@@ -36,7 +36,6 @@ const {
   listCalendarEvents,
   revokeToken,
   updateCalendarEvent,
-  listWritableCalendars,
   getEditableCalendarEvent,
   eventEditDetails,
 } = require('./src/services/google');
@@ -245,7 +244,7 @@ app.get('/api/session', async (req, res, next) => {
     authenticated: true,
     integrations: config.integrations,
     csrfToken: session.csrfToken,
-    features: { calendarDestinations: config.features.calendarDestinations, incrementalSync: config.features.incrementalSync },
+    features: { incrementalSync: config.features.incrementalSync },
     user: {
       name: session.user.name,
       email: session.user.email,
@@ -258,7 +257,7 @@ app.get('/api/auth/google/start', requireGoogleIntegration, async (req, res, nex
   try {
     const authorization = createAuthorizationRequest();
     const authorizationUrl = new URL(authorization.url);
-    if (!(await readGoogleGrant(req)) || config.features.calendarDestinations) authorizationUrl.searchParams.set('prompt', 'consent');
+    if (!(await readGoogleGrant(req))) authorizationUrl.searchParams.set('prompt', 'consent');
     setOAuthState(res, {
       state: authorization.state,
       verifier: authorization.verifier,
@@ -403,9 +402,9 @@ app.put(
   },
 );
 
-app.get('/api/calendar/destinations', requireSession, requireGoogleIntegration, calendarUserLimiter, async(req,res,next)=>{
-  if(!config.features.calendarDestinations)return res.json({enabled:false,calendars:[{id:'primary',name:'Calendario principal'}]});
-  try{const accessToken=await googleContext(req,res);return res.json({enabled:true,calendars:await listWritableCalendars(accessToken)});}catch(error){return next(error);}
+// Legacy clients may still request destinations; creation is primary-only.
+app.get('/api/calendar/destinations', requireSession, requireGoogleIntegration, calendarUserLimiter, (_req,res)=>{
+  return res.json({enabled:false,calendars:[{id:'primary',name:'Calendario principal'}]});
 });
 app.post('/api/calendar/sync', requireSession, requireCsrf, requireGoogleIntegration, calendarUserLimiter, async(req,res,next)=>{
   if(!config.features.incrementalSync)return res.json({enabled:false,changed:false});
@@ -453,9 +452,8 @@ app.post(
       const timeZone = getTimeZone(req);
       const accessToken = await googleContext(req, res);
       const googleColorId = await resolveEventTypeColor(accessToken, event.category);
-      const calendarId = req.body.calendarId == null ? 'primary' : req.body.calendarId;
-      if (typeof calendarId !== 'string' || !calendarId || calendarId.length > 1024) throw new ValidationError('Calendario destino inválido');
-      if (calendarId !== 'primary' && (!config.features.calendarDestinations || !(await listWritableCalendars(accessToken)).some(c => c.id === calendarId))) throw new ValidationError('El calendario destino no está disponible para escritura');
+      const calendarId = 'primary';
+      if (req.body.calendarId != null && req.body.calendarId !== calendarId) throw new ValidationError('Solo se permite el calendario principal de Google');
       const result = await createCalendarEvent(accessToken, { ...event, googleColorId }, timeZone, calendarId);
       return res.status(result.duplicate ? 200 : 201).json({
         googleEventId: result.event.id,

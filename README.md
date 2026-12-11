@@ -396,7 +396,7 @@ npm run ci
 ### Fases 3–9: implementación y activación
 
 - Interpretación avanzada de Gemini: duración, día completo, ubicación, descripción y repetición explícita; revisables en propuestas individuales y múltiples.
-- Selección de destino para crear eventos: opcional; la agenda sigue mostrando el calendario principal.
+- Los eventos nuevos siempre se guardan en el calendario principal de Google, que también muestra la agenda. No se necesita el permiso adicional de listado de calendarios.
 - PWA: manifest y service worker; operaciones de calendario requieren Internet, sin caché de datos privados.
 - Sincronización incremental: consulta metadatos con syncToken, paginación y recuperación HTTP 410; si cambia algo, se vuelve a leer la agenda de Google. No guarda copias de eventos.
 - Sesiones server-side y rate limiting distribuido: adaptador Redis REST opcional, claves de sesión opacas, datos cifrados y expiración.
@@ -404,7 +404,6 @@ npm run ci
 
 | Variable (Render) | Por defecto | Activación |
 | --- | --- | --- |
-| ENABLE_CALENDAR_DESTINATIONS | false | Configurar y verificar previamente el scope calendar.calendarlist.readonly en Google Auth Platform; después reconectar Google. |
 | ENABLE_INCREMENTAL_SYNC | false | true activa comprobación periódica mientras la app está visible (90 s). |
 | ENABLE_CALENDAR_WEBHOOKS | false | true junto con incremental y HTTPS público. Validar registro de canales y recepción en producción. |
 | ENABLE_REDIS_SESSIONS | false | true con URL/token de Redis REST; reconectar Google, porque las cookies anteriores no migran. |

@@ -10,24 +10,8 @@ const GOOGLE_REVOKE_URL = 'https://oauth2.googleapis.com/revoke';
 const GOOGLE_USERINFO_URL = 'https://openidconnect.googleapis.com/v1/userinfo';
 const GOOGLE_CALENDAR_URL = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
 const OAUTH_SCOPES = ['openid', 'email', 'profile', 'https://www.googleapis.com/auth/calendar.events'];
-if (config.features.calendarDestinations) OAUTH_SCOPES.push('https://www.googleapis.com/auth/calendar.calendarlist.readonly');
 function calendarEventsUrl(calendarId = 'primary') {
   return 'https://www.googleapis.com/calendar/v3/calendars/' + encodeURIComponent(calendarId) + '/events';
-}
-async function listWritableCalendars(accessToken) {
-  const result = [];
-  let pageToken = '';
-  for (let page = 0; page < 20; page++) {
-    const query = new URLSearchParams({ minAccessRole: 'writer', maxResults: '250', showHidden: 'false' });
-    if (pageToken) query.set('pageToken',pageToken);
-    const response = await fetchWithTimeout('https://www.googleapis.com/calendar/v3/users/me/calendarList?' + query, { headers: { Authorization: 'Bearer ' + accessToken } });
-    if (response.status === 403) throw editError('Autoriza la lectura de tu lista de calendarios al volver a conectar Google.',403,'CALENDAR_LIST_PERMISSION_REQUIRED');
-    const data = await readGoogleResponse(response, 'No se pudieron consultar los calendarios');
-    for (const item of data.items || []) if (item.id && ['owner','writer'].includes(item.accessRole)) result.push({id:item.primary?'primary':item.id,name:normalizeModelSafeText(item.summaryOverride||item.summary||'Calendario'),primary:Boolean(item.primary)});
-    pageToken = data.nextPageToken || '';
-    if (!pageToken) return result;
-  }
-  throw editError('Hay demasiados calendarios para enumerar.',502,'CALENDAR_LIST_LIMIT');
 }
 const DEFAULT_TIMEOUT_MS = 15000;
 const CALENDAR_PAGE_SIZE = 2500;
@@ -633,7 +617,6 @@ async function revokeToken(token) {
 
 module.exports = {
   buildCalendarEvent,
-  listWritableCalendars,
   buildCalendarEditPatch,
   eventEditDetails,
   getEditableCalendarEvent,
