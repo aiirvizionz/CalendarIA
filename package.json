@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node server.js",
     "check": "node scripts/check-syntax.js",
-    "test": "node --test",
+    "test": "node -e \"const { spawnSync } = require('node:child_process'); const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => /^(PATH|HOME|USERPROFILE|SYSTEMROOT|WINDIR|COMSPEC|PATHEXT|TMP|TEMP|TMPDIR|LANG|LC_.*|TZ)$/i.test(key))); Object.assign(env, { NODE_ENV: 'test', SESSION_SECRET: 'calendaria-test-only-secret-not-for-production', DOTENV_CONFIG_PATH: require('node:path').resolve('test/.env.disabled'), DOTENV_CONFIG_QUIET: 'true' }); const result = spawnSync(process.execPath, ['--test', ...process.argv.slice(1)], { env, stdio: 'inherit' }); if (result.error) { console.error(result.error); } process.exitCode = result.status ?? 1;\" --",
     "ci": "npm run check && npm test"
   },
   "dependencies": {
