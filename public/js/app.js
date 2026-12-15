@@ -348,6 +348,7 @@ function setActiveTab(tab) {
     $(panelId).classList.toggle('is-hidden', key !== tab);
   });
   $('reviewPanel').classList.add('is-hidden');
+  document.querySelector('.composer-card > .panel-wrap')?.scrollTo({ top: 0, behavior: 'instant' });
 }
 
 function agendaItems() {
@@ -558,7 +559,8 @@ function showReview(event) {
   $('panelAi').classList.add('is-hidden');
   $('panelAudio').classList.add('is-hidden');
   $('reviewPanel').classList.remove('is-hidden');
-  $('reviewTitle').focus?.();
+  document.querySelector('.composer-card > .panel-wrap')?.scrollTo({ top: 0, behavior: 'instant' });
+  $('reviewTitle').focus?.({ preventScroll: true });
 }
 
 function focusReviewControl(targetId) {

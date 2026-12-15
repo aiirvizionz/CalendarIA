@@ -217,7 +217,7 @@ html[data-calendar-theme="light"] fieldset {
   .nav-divider { margin-inline: auto; }
 }
 
-/* The composer follows its content; only the independent event list is bounded. */
+/* Independent content-sized cards, capped by the available viewport. */
 .workspace { align-items: start; }
 .workspace > .composer-card,
 .workspace > .events-card {
@@ -233,7 +233,7 @@ html[data-calendar-theme="light"] fieldset {
 .composer-card > .tabs { flex: 0 0 auto; }
 .events-card > .events-list,
 .events-card > .events-calendar-view {
-  flex: 1 1 0;
+  flex: 0 1 auto;
   min-height: 0;
   min-width: 0;
   overflow-y: auto !important;
@@ -244,7 +244,7 @@ html[data-calendar-theme="light"] fieldset {
 }
 .events-heading { flex: 0 0 auto; position: relative; z-index: 2; flex-wrap: wrap; }
 .events-list .event-card { flex: 0 0 auto; }
-.events-card > .empty-state { min-height: 0; flex: 1 1 0; overflow-y: auto; }
+.events-card > .empty-state { min-height: 0 !important; flex: 0 1 auto; overflow-y: auto; }
 .composer-card { color-scheme: light; color: var(--text); }
 .events-card { color-scheme: light; }
 @media (min-width: 901px) {
@@ -276,13 +276,7 @@ html[data-calendar-theme="light"] fieldset {
     grid-template-rows: auto;
     align-items: start;
   }
-  .workspace > .events-card {
-    --workspace-card-height: min(600px, 78dvh);
-    height: var(--workspace-card-height) !important;
-    min-height: 0 !important;
-    max-height: var(--workspace-card-height) !important;
-    overflow: hidden !important;
-  }
+  .workspace { --workspace-card-height: max(260px, calc(100dvh - 120px)); }
   .composer-card > .panel-wrap { padding-block: 22px; }
   .composer-card .field { margin-bottom: 18px; }
 }
@@ -291,21 +285,10 @@ html[data-calendar-theme="light"] fieldset {
   .workspace {
     grid-template-columns: minmax(0, 1fr) !important;
   }
-  .workspace > .composer-card {
-    height: auto !important;
-    min-height: 0 !important;
-    max-height: none !important;
-  }
+  .workspace { --workspace-card-height: max(280px, 82dvh); }
   .composer-card .panel,
   .composer-card .review-panel { min-height: 0; }
-  .workspace > .events-card {
-    --workspace-card-height: min(540px, 78dvh);
-    position: static;
-    height: var(--workspace-card-height) !important;
-    min-height: 0 !important;
-    max-height: var(--workspace-card-height) !important;
-    overflow: hidden !important;
-  }
+  .workspace > .events-card { position: static; }
 }
 
 /* Mobile header: only the hamburger + account affordance.
@@ -526,21 +509,98 @@ html[data-calendar-theme="light"] .event-edit-dialog { color-scheme:light; }
 .advanced-review-field input:not([type=checkbox]),.advanced-review-field select,.advanced-review-field textarea{min-width:0;box-sizing:border-box;width:100%;padding:8px;border:1px solid #bcb8b2;background:#fff;color:#191b20;border-radius:8px;}
 .advanced-review-field input[type=checkbox]{width:17px;height:17px;accent-color:#17191d;}
 
-/* Content-driven creation card, identical in both themes and all viewports. */
-.workspace > .composer-card {
+/* Natural height until the viewport ceiling; no permanent scrollbar or equal-height stretching. */
+.workspace > .composer-card,
+.workspace > .events-card {
   height: auto !important;
   min-height: 0 !important;
-  max-height: none !important;
+  max-height: var(--workspace-card-height, 78vh) !important;
   align-self: start;
-  overflow: visible !important;
+  overflow: hidden !important;
 }
 .composer-card > .panel-wrap {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
   height: auto;
   min-height: 0;
-  max-height: none;
   min-width: 0;
-  overflow: visible;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #a3a09c transparent;
 }
 .composer-card .panel,
-.composer-card .review-panel { min-height: 0 !important; max-height: none; }
+.composer-card .review-panel,
+.composer-card .voice-stage { min-height: 0 !important; max-height: none; }
+.composer-card .voice-stage { padding-block: 32px; }
+@media (max-width: 900px) {
+  .composer-card > .panel-wrap,
+  .events-card > .events-list,
+  .events-card > .events-calendar-view { overscroll-behavior-y: auto; }
+}
+/* Leave the natural body height on mobile; each card owns its overflow. */
+#eventCategoriesSection .event-categories-workspace.is-desktop-editor {
+  align-items: start;
+}
+#eventCategoriesSection .event-categories-list-panel {
+  max-height: max(260px, calc(100dvh - 240px));
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+/* Short, restrained motion. Hidden panels remain removed from the layout. */
+@keyframes calendaria-enter {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes calendaria-view-enter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes calendaria-dialog-enter {
+  from { opacity: 0; transform: translateY(7px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .composer-card .panel:not(.is-hidden),
+  .composer-card .review-panel:not(.is-hidden),
+  #manualRecurrenceFields:not(.is-hidden),
+  .events-card > .events-list:not(.is-hidden),
+  .events-card > .events-calendar-view:not(.is-hidden) {
+    animation: calendaria-enter 220ms cubic-bezier(.2,.75,.25,1);
+  }
+  body.is-categories-view #eventCategoriesSection,
+  body:not(.is-categories-view) .workspace {
+    animation: calendaria-view-enter 220ms ease-out;
+  }
+  dialog[open] { animation: calendaria-dialog-enter 200ms cubic-bezier(.2,.75,.25,1); }
+  .tab, .events-view-button, .manual-event-options > summary {
+    transition: background-color 180ms ease, color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+  }
+  /* Native details remain keyboard accessible, including programmatic resets. */
+  details[open] > .manual-event-options-body,
+  .nav-help-list details[open] > p {
+    animation: calendaria-enter 180ms ease-out;
+  }
+  @supports (interpolate-size: allow-keywords) and selector(details::details-content) {
+    .manual-event-options, .nav-help-list details { interpolate-size: allow-keywords; }
+    .manual-event-options::details-content,
+    .nav-help-list details::details-content {
+      block-size: 0;
+      overflow: clip;
+      opacity: 0;
+      transition: block-size 260ms cubic-bezier(.2,.75,.25,1), opacity 180ms ease, content-visibility 260ms allow-discrete;
+    }
+    .manual-event-options[open]::details-content,
+    .nav-help-list details[open]::details-content { block-size: auto; opacity: 1; }
+    details[open] > .manual-event-options-body,
+    .nav-help-list details[open] > p { animation: none; }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .workspace, #eventCategoriesSection, .composer-card .panel,
+  .composer-card .review-panel, dialog[open] {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -334,7 +334,8 @@ function showMultiReview(events, eventTypes) {
   hideComposerPanels();
   renderMultiReview();
   $('multiReviewPanel')?.classList.remove('is-hidden');
-  $('multiReviewTitle')?.focus?.();
+  document.querySelector('.composer-card > .panel-wrap')?.scrollTo({ top: 0, behavior: 'instant' });
+  $('multiReviewTitle')?.focus?.({ preventScroll: true });
 }
 
 async function analyzeMultipleEvents(event) {
