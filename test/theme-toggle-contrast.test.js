@@ -39,7 +39,7 @@ test('theme action toggles immediately, updates the opposite icon and persists w
   assert.equal(button.attrs['aria-label'],'Cambiar a tema claro');
   click();
   assert.equal(html.dataset.calendarTheme,'light');
-  assert.equal(sheet.disabled,true);
+  assert.equal(sheet.disabled,false);
   assert.equal(storage.get('calendaria:theme'),'light');
   assert.match(button.innerHTML,/M20\.9 13\.2/);
   assert.equal(button.attrs['aria-label'],'Cambiar a tema oscuro');
@@ -48,6 +48,8 @@ test('theme action toggles immediately, updates the opposite icon and persists w
   assert.equal(sheet.disabled,false);
   assert.equal(storage.get('calendaria:theme'),'dark');
   assert.equal(setup(storage.get('calendaria:theme')).html.dataset.calendarTheme,'dark');
+  assert.doesNotMatch(nav,/darkSheet\.disabled/);
+  assert.match(fs.readFileSync('public/dark-theme.css','utf8'),/:root:where\(\[data-calendar-theme="dark"\]\)/);
 });
 test('existing system preference resolves correctly and first click chooses the opposite explicit theme', () => {
   for(const systemDark of [false,true]){

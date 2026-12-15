@@ -1,14 +1,6 @@
 const SWIPE_REVEAL = 86;
 const SWIPE_DELETE_MIN = 124;
 
-function addStylesheet() {
-  if (document.querySelector('link[data-category-gestures-styles]')) return;
-  const link = document.createElement('link');
-  link.rel = 'stylesheet';
-  link.href = '/category-gestures.css?v=4';
-  link.dataset.categoryGesturesStyles = 'true';
-  document.head.appendChild(link);
-}
 
 function closeOpenRows(except = null) {
   document.querySelectorAll('.event-category-row.is-swipe-open').forEach((row) => {
@@ -111,7 +103,7 @@ function enhanceRow(row) {
   row.dataset.compactGestureEnhanced = 'true';
   row.classList.add('event-category-compact-row');
 
-  handle.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14M5 12h14M5 16h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+  handle.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14M5 12h14M5 16h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
   handle.title = 'Arrastra para reordenar la categoría';
   handle.setAttribute('aria-label', 'Arrastra para reordenar la categoría');
 
@@ -123,7 +115,7 @@ function enhanceRow(row) {
   deleteButton.className = 'category-delete-action';
   deleteButton.disabled = nativeDelete.disabled;
   deleteButton.setAttribute('aria-label', `Eliminar ${row.querySelector('.event-category-name')?.value || 'categoría'}`);
-  deleteButton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M9 7V5h6v2m-8 0 1 13h8l1-13M10 10v7m4-7v7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Eliminar</span>';
+  deleteButton.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M9 7V5h6v2m-8 0 1 13h8l1-13M10 10v7m4-7v7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Eliminar</span>';
   deleteLayer.appendChild(deleteButton);
 
   const content = document.createElement('div');
@@ -150,7 +142,6 @@ function enhanceRows() {
 }
 
 function initialize() {
-  addStylesheet();
   enhanceRows();
 
   const observer = new MutationObserver(enhanceRows);

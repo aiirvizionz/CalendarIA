@@ -93,7 +93,6 @@ html[data-calendar-theme="light"] .site-header .brand, html[data-calendar-theme=
 /* Brand-consistent light appearance and compact signed-in header. */
 html[data-calendar-theme="light"] { --bg:#f5f4f1; --surface:#fffcfa; --surface-strong:#fff; --surface-soft:#f3efeb; --surface-tint:#eee9e4; --accent:#1a1b1d; --accent-strong:#090a0b; --accent-soft:#e8e6e1; --border:rgba(33,35,40,.13); --text:#181a1c; --muted:#686b70; --subtle:#888b91; --shadow:0 22px 52px #30291a16; --shadow-soft:0 12px 30px #30291a10; }
 html[data-calendar-theme="light"] body { background:linear-gradient(180deg,#f8f7f4 0%,#f1efec 100%); }
-html[data-calendar-theme="light"] .ambient { display:none; }
 .nav-action-link { display:inline-block; text-decoration:none; }
 body:has(#userChip:not(.is-hidden)) #authButton { display:none; }
 @media(max-width:520px){.site-header { width:calc(100% - 26px); } .user-chip #userName {display:none;} .account-area{gap:4px;} .brand {font-size:.92rem;} }
@@ -107,7 +106,6 @@ body:has(#userChip:not(.is-hidden)) #authButton { display:none; }
 }
 html[data-calendar-theme="light"] .events-card { background:#fffcf9 !important; color:#191b20 !important; border-color:#e4e0db; }
 html[data-calendar-theme="light"] .events-card .event-card { background:#f8f6f2; border-color:#e3ddd6; color:#191b20; }
-html[data-calendar-theme="light"] .footer-panel {background:#fffcf9;border-color:#e5dfd9;}
 .event-category-color-picker {z-index:2700 !important;}
 #eventCategoriesRetryButton {margin:10px 0 14px;}
 
@@ -420,8 +418,7 @@ html[data-calendar-theme="light"] fieldset {
 }
 
 /* Icon sizing must not depend on dark-theme.css being enabled. */
-.brand-logo,
-.footer-brand-logo {
+.brand-logo {
   display: block;
   width: 38px;
   height: 38px;
@@ -691,9 +688,9 @@ html[data-calendar-theme="light"] .event-edit-dialog { color-scheme:light; }
 .home-intro h1 { font-size:clamp(1.3rem,2.2vw,1.8rem); margin:0 0 6px; }
 .home-intro p { margin:0; line-height:1.5; }
 .home-intro a { color:inherit; text-decoration:underline; }
-.is-authenticated .home-intro { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+.is-authenticated .home-intro, .is-session-pending .home-intro { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
 @media (min-width:901px) {
-  body:not(.is-authenticated):not(.is-categories-view) > .app-shell > .workspace { grid-template-rows:auto minmax(0,1fr); }
+  body:not(.is-authenticated):not(.is-session-pending):not(.is-categories-view) > .app-shell > .workspace { grid-template-rows:auto minmax(0,1fr); }
 }
 .skip-link { position:fixed; z-index:9999; top:8px; left:8px; padding:12px; background:#fff; color:#161616; transform:translateY(-160%); }
 .skip-link:focus { transform:none; }
@@ -704,3 +701,6 @@ input[aria-invalid="true"],select[aria-invalid="true"] { outline:2px solid #b326
 }
 
 .field-validation-error { color:#b3261e; font-size:.82rem; margin:5px 0 0; }
+
+/* No initial entry animation: render the final dashboard without a flash. */
+html[data-app-loading] * { animation: none !important; transition: none !important; }

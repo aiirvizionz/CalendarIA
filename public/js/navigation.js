@@ -19,7 +19,7 @@ const NAV_ICONS = {
 };
 const navState = { session: {authenticated:false,integrations:null}, view:'home', theme:'dark', media: null, returnFocus:null };
 function navSvg(name) {
-  return '<svg viewBox="0 0 24 24" aria-hidden="true">' + (NAV_ICONS[name] || NAV_ICONS.home) + '</svg>';
+  return '<svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true">' + (NAV_ICONS[name] || NAV_ICONS.home) + '</svg>';
 }
 function safeLocalGet(key) { try { return window.localStorage.getItem(key); } catch { return null; } }
 function safeLocalSet(key, value) { try { window.localStorage.setItem(key,value); } catch { /* Preferences remain usable for this tab. */ } }
@@ -46,8 +46,6 @@ function updateThemeButton(isDark) {
 }
 function applyTheme() {
   const isDark=effectiveDarkTheme();
-  const darkSheet=document.querySelector('link[href*="/dark-theme.css"]');
-  if(darkSheet)darkSheet.disabled=!isDark;
   document.documentElement.dataset.calendarTheme=isDark?'dark':'light';
   document.documentElement.style.colorScheme=isDark?'dark':'light';
   updateThemeButton(isDark);
@@ -207,17 +205,17 @@ function initNavigation(){
   if(document.getElementById('appSidebar'))return;
   const logo='/assets/calendaria-logo.svg';
   const nav='<nav id="appSidebar" class="app-sidebar" aria-label="Menú de CalendarIA">'+
-    '<div class="nav-group"><button class="nav-brand" type="button" data-nav="home" title="CalendarIA, inicio" aria-label="Ir al inicio"><img src="'+logo+'" alt=""></button>'+
+    '<div class="nav-group"><button class="nav-brand" type="button" data-nav="home" title="CalendarIA, inicio" aria-label="Ir al inicio"><img width="43" height="43" src="'+logo+'" alt=""></button>'+
     navButton('home','Inicio')+navButton('profile','Perfil')+navButton('categories','Categorías')+
     '<div class="nav-divider"></div>'+navButton('theme','Tema')+navButton('settings','Configuración')+'</div>'+
     '<div class="nav-group">'+navButton('help','Centro de ayuda')+navButton('logout','Cerrar sesión')+'</div>'+
-    '<button id="mobileDrawerClose" class="mobile-drawer-close" type="button" aria-label="Cerrar menú"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button></nav><div id="navScrim" class="nav-scrim" aria-hidden="true"></div>'+
+    '<button id="mobileDrawerClose" class="mobile-drawer-close" type="button" aria-label="Cerrar menú"><svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button></nav><div id="navScrim" class="nav-scrim" aria-hidden="true"></div>'+
     '<dialog id="navOverlay" class="nav-overlay" aria-labelledby="navModalTitle"><div id="navModalContent"></div></dialog>';
   document.body.insertAdjacentHTML('afterbegin',nav);
   updateThemeButton(effectiveDarkTheme());
   const profileIcon=document.querySelector('#appSidebar [data-nav="profile"] svg');
   if(profileIcon){
-    profileIcon.insertAdjacentHTML('afterend','<img id="navProfileAvatar" class="nav-avatar is-hidden" alt="" referrerpolicy="no-referrer"><span id="navAvatarFallback" class="nav-avatar-fallback is-hidden">?</span>');
+    profileIcon.insertAdjacentHTML('afterend','<img width="30" height="30" id="navProfileAvatar" class="nav-avatar is-hidden" alt="" referrerpolicy="no-referrer"><span id="navAvatarFallback" class="nav-avatar-fallback is-hidden">?</span>');
     profileIcon.classList.add('is-hidden');
   }
   const mobileButton=document.createElement('button');

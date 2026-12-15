@@ -4,11 +4,11 @@ const path = require('node:path');
 const test = require('node:test');
 
 const projectRoot = path.join(__dirname, '..');
-const footerCss = fs.readFileSync(path.join(projectRoot, 'public', 'footer.css'), 'utf8');
+const html = fs.readFileSync(path.join(projectRoot, 'public', 'index.html'), 'utf8');
 const mobileCss = fs.readFileSync(path.join(projectRoot, 'public', 'mobile-layout-v3.css'), 'utf8');
 
 test('la hoja responsive final se carga antes del tema y fuerza una sola columna móvil', () => {
-  assert.match(footerCss, /^@import url\('\/mobile-layout-v3\.css'\);/);
+  assert.match(html, /href="\/mobile-layout-v3\.css"[\s\S]*href="\/dark-theme\.css"/);
 
   assert.match(
     mobileCss,

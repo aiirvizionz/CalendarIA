@@ -28,14 +28,6 @@ function request(url, options = {}) {
   return sendRequest(url, options, state.csrfToken);
 }
 
-function injectStyles() {
-  if (document.querySelector('link[data-event-categories-styles]')) return;
-  const link = document.createElement('link');
-  link.rel = 'stylesheet';
-  link.href = '/event-categories.css?v=4';
-  link.dataset.eventCategoriesStyles = 'true';
-  document.head.appendChild(link);
-}
 
 function createSection() {
   if ($('eventCategoriesSection')) return;
@@ -170,6 +162,14 @@ function renderAccess() {
   const editor = $('eventCategoriesEditor');
   if (!locked || !editor) return;
 
+  if (state.session.integrations === null && !state.session.authenticated) {
+    locked.classList.remove('is-hidden');
+    editor.classList.add('is-hidden');
+    $('eventCategoriesLockedTitle').textContent = 'Verificando conexión';
+    $('eventCategoriesLockedText').textContent = 'Estamos comprobando la sesión de Google.';
+    setStatus('Cargando…');
+    return;
+  }
   if (!authenticated || !googleConfigured) {
     locked.classList.remove('is-hidden');
     editor.classList.add('is-hidden');
@@ -750,13 +750,9 @@ function bindEvents() {
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') closeColorPicker();
   });
-  $('authButton')?.addEventListener('click', () => {
-    window.setTimeout(() => syncSession({ reloadPreferences: true }), 900);
-  });
 }
 
-async function initialize() {
-  injectStyles();
+function initialize() {
   createSection();
   bindEvents();
   desktopMedia.addEventListener('change', () => {
@@ -764,7 +760,6 @@ async function initialize() {
     if (state.loaded) renderEditor();
   });
   renderAccess();
-  await syncSession({ reloadPreferences: true });
 }
 
 window.addEventListener('calendaria:session-updated', (event) => {
@@ -773,7 +768,7 @@ window.addEventListener('calendaria:session-updated', (event) => {
     state.session = event.detail;
     state.csrfToken = event.detail.csrfToken || '';
     if (!wasAuthenticated && !state.loaded && $('eventCategoriesSection')) {
-      window.setTimeout(() => { if (!state.loaded) void loadCategories(); }, 500);
+      void loadCategories();
     }
     return;
   }
@@ -789,5 +784,5 @@ window.addEventListener('calendaria:session-updated', (event) => {
 if (document.readyState === 'loading') {
   window.addEventListener('DOMContentLoaded', initialize, { once: true });
 } else {
-  queueMicrotask(initialize);
+  initialize();
 }

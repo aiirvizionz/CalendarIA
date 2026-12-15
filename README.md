@@ -467,3 +467,7 @@ Se conserva Node.js/Express. La URL gobierna la navegación y la creación devue
 
 La función de categorías exige audiencia OAuth configurada en `GOOGLE_OAUTH_CLIENT_ID` (secret de la Edge Function, es un identificador público, NO el client secret). No desplegar la función endurecida hasta establecer y verificar ese valor. 
 Pendientes: SRI/build con hash, validaciones completas de medios, calendario interactivo, filtros, pruebas E2E/axe/Lighthouse, SCA y configuración de terceros. No se cambian scopes ni se introduce analítica sin revisión de privacidad. 
+
+### Carga estable de la interfaz
+
+El dashboard carga todos sus estilos locales desde el HTML, con el tema persistido aplicado antes del primer render. El código del footer anterior y la paleta del prototipo se retiraron; el footer actual es HTML estático. No hay una segunda interfaz de respaldo: si falla un módulo o una hoja crítica, solo se muestra un aviso de reintento. Los archivos estáticos y HTML no consumen la cuota de la API. Las rutas API y límites de IA/calendario conservan sus protecciones. Se eliminan las consultas de sesión duplicadas y se solicitan meses del calendario al abrir su vista. El service worker solo guarda los archivos offline, actualiza su versión y limpia las cachés anteriores. La prueba de recarga agota la cuota API y comprueba que HTML, JS, CSS y SVG siguen disponibles.

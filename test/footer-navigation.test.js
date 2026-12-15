@@ -9,8 +9,7 @@ const root = path.join(__dirname, '..');
 const welcome = fs.readFileSync(path.join(root, 'public', 'welcome.html'), 'utf8');
 const privacy = fs.readFileSync(path.join(root, 'public', 'privacy.html'), 'utf8');
 const terms = fs.readFileSync(path.join(root, 'public', 'terms.html'), 'utf8');
-const api = fs.readFileSync(path.join(root, 'public', 'js', 'api.js'), 'utf8');
-const renderer = fs.readFileSync(path.join(root, 'public', 'js', 'shared-footer.js'), 'utf8');
+const app = fs.readFileSync(path.join(root, 'public', 'index.html'), 'utf8');
 
 const requiredRoutes = [
   'href="/"',
@@ -40,9 +39,7 @@ test('terms page reflects the current CalendarIA product and legal context', () 
   assert.match(terms, /href="\/privacy\.html"/);
 });
 
-test('main application loads the shared footer renderer', () => {
-  assert.match(api, /import '\.\/shared-footer\.js';/);
-  for (const route of requiredRoutes) {
-    assert.ok(renderer.includes(route));
-  }
+test('main application contains the final footer directly in HTML', () => {
+  const footer=app.match(/<footer class="calendar-footer">[\s\S]*?<\/footer>/)[0];
+  for (const route of requiredRoutes) assert.ok(footer.includes(route));
 });

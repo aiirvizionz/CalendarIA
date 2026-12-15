@@ -1,4 +1,4 @@
-/* Final mobile/layout and contrast fixes loaded after dark-theme.css. */
+/* Responsive geometry for the current dashboard. */
 
 :root {
   --cream: #f3eee7;
@@ -23,7 +23,6 @@ body {
 }
 
 .brand-logo,
-.footer-brand-logo,
 .empty-logo {
   object-fit: contain;
   background: var(--cream-strong);
@@ -33,7 +32,6 @@ body {
   padding: 6px;
 }
 
-.footer-brand-logo,
 .empty-logo {
   padding: 7px;
 }
@@ -43,10 +41,6 @@ body {
   color: var(--ink);
 }
 
-.events-card {
-  background: linear-gradient(165deg, #151719, #0f1113);
-  color: #f6f2ec;
-}
 
 .button-primary {
   background: linear-gradient(135deg, #151719, #080909);
@@ -58,10 +52,6 @@ body {
   opacity: 0.58;
 }
 
-.events-card .event-card {
-  background: rgba(255, 255, 255, 0.045);
-  border-color: rgba(255, 255, 255, 0.13);
-}
 
 .events-card .empty-logo {
   opacity: 1;
