@@ -43,7 +43,7 @@ function createPkcePair() {
   return { verifier, challenge };
 }
 
-function createAuthorizationRequest() {
+function createAuthorizationRequest({ forceConsent = false } = {}) {
   const state = crypto.randomBytes(32).toString('base64url');
   const { verifier, challenge } = createPkcePair();
   const redirectUri = `${config.appBaseUrl}/api/auth/google/callback`;
@@ -54,14 +54,12 @@ function createAuthorizationRequest() {
     scope: OAUTH_SCOPES.join(' '),
     include_granted_scopes: 'true',
     access_type: 'offline',
-    // Offline consent is requested only when Google has not already granted it.
-    // Repeated forced consent can invalidate older refresh tokens.
-
     state,
     code_challenge: challenge,
     code_challenge_method: 'S256',
   });
 
+  if (forceConsent) params.set('prompt', 'consent');
   return {
     url: `${GOOGLE_AUTH_URL}?${params.toString()}`,
     state,
@@ -180,6 +178,19 @@ async function ensureAccessToken(session) {
     refreshToken: tokens.refresh_token || session.refreshToken,
   };
   return { accessToken: updatedSession.accessToken, session: updatedSession, refreshed: true };
+}
+
+// A prior grant can only be reused after Google verifies the same identity.
+async function resolveLoginRefreshToken(tokens, user, savedGrant) {
+  if (tokens.refresh_token) return tokens.refresh_token;
+  if (!savedGrant?.refreshToken || savedGrant.sub !== user.sub) return '';
+  try {
+    const refreshed = await refreshTokenOnce(savedGrant.refreshToken);
+    return refreshed.refresh_token || savedGrant.refreshToken;
+  } catch (error) {
+    if (error.code === 'GOOGLE_AUTH_EXPIRED') return '';
+    throw error;
+  }
 }
 
 function escapeCalendarText(value) {
@@ -632,6 +643,7 @@ module.exports = {
   normalizeCalendarEvent,
   parseRecurrenceRule,
   revokeToken,
+  resolveLoginRefreshToken,
   selectUpcomingOwnedEvents,
   updateCalendarEvent,
 };

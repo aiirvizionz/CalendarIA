@@ -131,7 +131,11 @@ function clearOAuthState(res) {
 }
 
 function readGoogleGrant(req) {
-  if (config.features.redisSessions) return readRemoteCookie(req, GOOGLE_GRANT_COOKIE, 'grant').then(validateGrant);
+  if (config.features.redisSessions) {
+    const fallback = readEncryptedCookie(req, GOOGLE_GRANT_COOKIE);
+    if (fallback?.storage === 'browser-grant' && fallback.kind === 'grant') return validateGrant(fallback);
+    return readRemoteCookie(req, GOOGLE_GRANT_COOKIE, 'grant').then(validateGrant);
+  }
   return validateGrant(readEncryptedCookie(req, GOOGLE_GRANT_COOKIE));
 }
 function validateGrant(grant) {
@@ -204,7 +208,7 @@ async function readRemoteCookie(req,name,kind){
   return value?{...value,_redisId:ref.id}:null;
 }
 async function writeRemoteCookie(res,name,kind,value,ttl){
-  if(validRemoteId(value._localId))return writeLocalCookie(res,name,kind,value,ttl);
+  if(kind !== 'grant' && validRemoteId(value._localId))return writeLocalCookie(res,name,kind,value,ttl);
   const existing=validRemoteId(value._redisId);
   const id=existing?value._redisId:crypto.randomBytes(32).toString('hex');
   const payload=payloadOnly(value);
@@ -213,6 +217,13 @@ async function writeRemoteCookie(res,name,kind,value,ttl){
   try{result=await redisCommand(command);}
   catch(error){
     if(error.code!=='REDIS_UNAVAILABLE'||existing)throw error;
+    // A freshly verified Google grant can use the existing encrypted-cookie
+    // storage model during an outage. It never authenticates a session by itself.
+    // Never fall back from an existing remote reference or cache its credentials.
+    if(kind==='grant'){
+      setEncryptedCookie(res,name,{...payload,kind:'grant',storage:'browser-grant'},{maxAge:ttl});
+      return payload;
+    }
     return writeLocalCookie(res,name,kind,value,ttl);
   }
   if(result!=='OK')throw authRequired();

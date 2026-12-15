@@ -62,12 +62,26 @@ test('remote outage never authorizes stale session; fresh sessions are temporary
   assert.ok(temp._localId);assert.ok(temp.expiresAt<=Date.now()+3600000);
   assert.equal((await readSession(req(fresh))).accessToken,'access');
   const grant=response();await setGoogleGrant(grant,{sub:'user',refreshToken:'refresh'});
-  assert.equal((await readGoogleGrant(req(grant))).sub,'user');
+  const persistentGrant=await readGoogleGrant(req(grant));
+  assert.equal(persistentGrant.sub,'user');
+  assert.equal(persistentGrant.storage,'browser-grant');
+  assert.match(grant.headers[0],/Max-Age=15552000/);
+  assert.match(grant.headers[0],/HttpOnly/);
+  assert.doesNotMatch(grant.headers[0],/refresh/);
+  const modulePath=require.resolve('../src/lib/session');
+  delete require.cache[modulePath];
+  const restarted=require(modulePath);
+  assert.equal((await restarted.readGoogleGrant(req(grant))).refreshToken,'refresh');
+  assert.equal(await restarted.readSession(req(fresh)),null);
   await clearSession(req(fresh),response());
   assert.equal(await readSession(req(fresh)),null);
   await assert.rejects(setSession(response(),temp),{code:'AUTH_REQUIRED'});
   await clearGoogleGrant(response(),req(grant));
-  assert.equal(await readGoogleGrant(req(grant)),null);
+  // Clearing a browser grant removes the cookie, as in the default storage mode.
+  const cleared=response();
+  await clearGoogleGrant(cleared,req(grant));
+  assert.match(cleared.headers[0],/Max-Age=0/);
+  assert.equal(await readGoogleGrant(req(cleared)),null);
   const rejected=response();
   await assert.rejects(clearSession(req(remote),rejected),{code:'REDIS_UNAVAILABLE'});
   assert.equal(rejected.headers.length,0);

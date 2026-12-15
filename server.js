@@ -36,6 +36,7 @@ const {
   getUserInfo,
   listCalendarEvents,
   revokeToken,
+  resolveLoginRefreshToken,
   updateCalendarEvent,
   getEditableCalendarEvent,
   eventEditDetails,
@@ -264,26 +265,24 @@ async function readGrantForLogin(req) {
   catch (error) { if (error.code === 'REDIS_UNAVAILABLE') return null; throw error; }
 }
 
-app.get('/api/auth/google/start', requireGoogleIntegration, async (req, res, next) => {
-  try {
-    const authorization = createAuthorizationRequest();
-    const authorizationUrl = new URL(authorization.url);
-    if (!(await readGrantForLogin(req))) authorizationUrl.searchParams.set('prompt', 'consent');
-    setOAuthState(res, {
-      state: authorization.state,
-      verifier: authorization.verifier,
-      expiresAt: authorization.expiresAt,
-    });
-    return res.redirect(authorizationUrl.toString());
-  } catch (error) {
-    return next(error);
-  }
+function beginGoogleAuthorization(res, forceConsent = false) {
+  const authorization = createAuthorizationRequest({ forceConsent });
+  setOAuthState(res, {
+    state: authorization.state,
+    verifier: authorization.verifier,
+    expiresAt: authorization.expiresAt,
+    consentRetried: forceConsent,
+  });
+  return res.redirect(authorization.url);
+}
+
+app.get('/api/auth/google/start', requireGoogleIntegration, (_req, res, next) => {
+  try { return beginGoogleAuthorization(res); }
+  catch (error) { return next(error); }
 });
 
 app.get('/api/auth/google/callback', requireGoogleIntegration, async (req, res) => {
   const oauthState = readOAuthState(req);
-  let savedGrant;
-  try { savedGrant = await readGrantForLogin(req); } catch { return res.redirect('/?auth=error'); }
   clearOAuthState(res);
 
   try {
@@ -305,8 +304,14 @@ app.get('/api/auth/google/callback', requireGoogleIntegration, async (req, res) 
       throw error;
     }
 
-    const refreshToken = tokens.refresh_token
-      || (savedGrant?.sub === user.sub ? savedGrant.refreshToken : '');
+    const savedGrant = await readGrantForLogin(req);
+    const refreshToken = await resolveLoginRefreshToken(tokens, user, savedGrant);
+    // First let Google reuse its existing authorization. Request consent only
+    // if no valid refresh token can be obtained, and never loop indefinitely.
+    if (!refreshToken) {
+      if (!oauthState.consentRetried) return beginGoogleAuthorization(res, true);
+      return res.redirect('/?auth=error');
+    }
 
     await setSession(res, {
       user: {

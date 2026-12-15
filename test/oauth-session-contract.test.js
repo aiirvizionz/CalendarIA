@@ -7,8 +7,12 @@ const path = require('node:path');
 
 const serverSource = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
 
-test('el inicio OAuth solo fuerza consentimiento si no existe una autorización persistente', () => {
-  assert.match(serverSource, /if \(!\(await readGrantForLogin\(req\)\)\) authorizationUrl\.searchParams\.set\('prompt', 'consent'\);/);
+test('el inicio normal no fuerza consentimiento y la recuperación solo se intenta una vez', () => {
+  const start = serverSource.match(/app\.get\('\/api\/auth\/google\/start'[\s\S]*?\n\}\);/)[0];
+  assert.match(start, /beginGoogleAuthorization\(res\)/);
+  assert.doesNotMatch(start, /readGrantForLogin|prompt|consent/);
+  assert.match(serverSource, /if \(!oauthState\.consentRetried\) return beginGoogleAuthorization\(res, true\)/);
+  assert.match(serverSource, /consentRetried: forceConsent/);
 });
 
 test('cerrar sesión no revoca Google y desconectar sí lo hace', () => {
