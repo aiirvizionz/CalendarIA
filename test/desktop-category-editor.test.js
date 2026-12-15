@@ -26,3 +26,16 @@ test('desktop editor preserves the single canonical row save contract and the fu
   assert.ok(save.includes("row.querySelector('.event-category-color-name')"));
   assert.ok(ui.includes("deleteButton.addEventListener('click', () => row.querySelector('.event-category-delete')?.click())"));
 });
+
+test('categories fits the same desktop viewport and scrolls only its content', () => {
+  const nav = fs.readFileSync('public/navigation.css', 'utf8');
+  assert.match(nav, /body\.is-categories-view > \.app-shell > #eventCategoriesSection\s*\{[^}]*display:\s*flex\s*!important;[^}]*height:\s*auto;[^}]*max-height:\s*100%;[^}]*overflow-y:\s*auto/);
+  assert.match(nav, /#eventCategoriesSection > \.event-categories-editor\s*\{[^}]*flex:\s*0 1 auto;[^}]*min-height:\s*0/);
+  assert.match(nav, /#eventCategoriesSection \.event-categories-workspace\.is-desktop-editor\s*\{[^}]*grid-template-rows:\s*minmax\(0, 1fr\);[^}]*align-items:\s*start/);
+  assert.match(nav, /#eventCategoriesSection \.is-desktop-editor > \.event-categories-list-panel,\s*#eventCategoriesSection \.is-desktop-editor > \.event-category-desktop-detail\s*\{[^}]*max-height:\s*100%;[^}]*overflow-y:\s*auto/);
+  assert.match(nav, /#eventCategoriesSection \.event-categories-actions,[\s\S]*?#eventCategoriesSection #eventCategoriesRetryButton\s*\{\s*flex:\s*0 0 auto/);
+  assert.match(nav, /@media \(min-width: 901px\) and \(max-height: 550px\)/);
+  assert.match(ui, /const scrollable = desktopMedia\.matches/);
+  assert.match(ui, /\(scrollable \|\| window\)\.scrollBy/);
+  assert.match(ui, /lastElementChild\?\.scrollIntoView/);
+});

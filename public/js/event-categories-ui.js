@@ -379,8 +379,17 @@ function beginPointerReorder(event, row, draftId) {
     if (moveEvent.pointerId !== pointerId) return;
     moveEvent.preventDefault();
 
-    if (moveEvent.clientY < 84) window.scrollBy({ top: -18, behavior: 'auto' });
-    if (moveEvent.clientY > window.innerHeight - 84) window.scrollBy({ top: 18, behavior: 'auto' });
+    const scrollable = desktopMedia.matches
+      ? [list.closest('.event-categories-list-panel'), $('eventCategoriesSection')]
+          .find(element => element && element.scrollHeight > element.clientHeight + 1 &&
+            ['auto', 'scroll'].includes(getComputedStyle(element).overflowY))
+      : null;
+    const bounds = scrollable?.getBoundingClientRect();
+    const top = Math.max(0, bounds?.top ?? 0);
+    const bottom = Math.min(window.innerHeight, bounds?.bottom ?? window.innerHeight);
+    const edge = Math.min(64, Math.max(12, (bottom - top) / 4));
+    const delta = moveEvent.clientY < top + edge ? -18 : moveEvent.clientY > bottom - edge ? 18 : 0;
+    if (delta) (scrollable || window).scrollBy({ top: delta, behavior: 'instant' });
     placeAtPointer(moveEvent.clientY);
   };
 
@@ -708,6 +717,7 @@ function addDraftCategory() {
 
   if (desktopMedia.matches) {
     selectDesktopCategory(state.draft[state.draft.length - 1]._uiId);
+    $('eventCategoriesList')?.lastElementChild?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
     const input = $('eventCategoryDesktopName');
     input?.focus();
     input?.select();

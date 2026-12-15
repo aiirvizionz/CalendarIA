@@ -51,11 +51,11 @@ test('menú móvil usa hamburger sin borde y una X animada dentro del drawer',()
 test('los contenedores tienen altura natural y scroll solo al superar el límite responsive',()=>{
   const styles=read('public/navigation.css');
   assert.match(styles,/--workspace-card-height:\s*100%;/);
-  assert.match(styles,/html:has\(body:not\(\.is-categories-view\) > \.app-shell > \.workspace\)\s*\{[^}]*overflow:\s*hidden/);
-  assert.match(styles,/body:not\(\.is-categories-view\):has\(> \.app-shell > \.workspace\)\s*\{[^}]*height:\s*100dvh;[^}]*min-height:\s*0;[^}]*overflow:\s*hidden/);
-  assert.match(styles,/body:not\(\.is-categories-view\) > \.app-shell\s*\{[^}]*flex:\s*1 1 0;[^}]*min-height:\s*0/);
+  assert.match(styles,/html:has\(body > \.app-shell > \.workspace\)\s*\{[^}]*overflow:\s*hidden/);
+  assert.match(styles,/body:has\(> \.app-shell > \.workspace\)\s*\{[^}]*height:\s*100dvh;[^}]*min-height:\s*0;[^}]*overflow:\s*hidden/);
+  assert.match(styles,/body:has\(> \.app-shell > \.workspace\) > \.app-shell\s*\{[^}]*flex:\s*1 1 0;[^}]*min-height:\s*0/);
   assert.match(styles,/body:not\(\.is-categories-view\) > \.app-shell > \.workspace\s*\{[^}]*height:\s*100%;[^}]*grid-template-rows:\s*minmax\(0, 1fr\)/);
-  assert.match(styles,/body:not\(\.is-categories-view\) > \.calendar-footer,\s*body:not\(\.is-categories-view\) > \.site-footer\s*\{[^}]*flex:\s*0 0 auto/);
+  assert.match(styles,/body:has\(> \.app-shell > \.workspace\) > \.calendar-footer,\s*body:has\(> \.app-shell > \.workspace\) > \.site-footer\s*\{[^}]*flex:\s*0 0 auto/);
   assert.match(styles,/--workspace-card-height:\s*max\(280px, 82dvh\)/);
   assert.match(styles,/\.workspace > \.composer-card,\s*\.workspace > \.events-card\s*\{[^}]*height:\s*auto\s*!important;[^}]*max-height:\s*var\(--workspace-card-height, 78vh\)\s*!important;[^}]*align-self:\s*start/);
   assert.match(styles,/\.composer-card > \.panel-wrap\s*\{[^}]*flex:\s*0 1 auto;[^}]*overflow-y:\s*auto/);

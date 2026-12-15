@@ -250,11 +250,11 @@ html[data-calendar-theme="light"] fieldset {
 @media (min-width: 901px) {
   /* The header and the real (possibly wrapping) footer reserve their own space.
      The workspace gets exactly the remaining height, not an estimated vh cap. */
-  html:has(body:not(.is-categories-view) > .app-shell > .workspace) {
+  html:has(body > .app-shell > .workspace) {
     height: 100%;
     overflow: hidden;
   }
-  body:not(.is-categories-view):has(> .app-shell > .workspace) {
+  body:has(> .app-shell > .workspace) {
     display: flex;
     flex-direction: column;
     box-sizing: border-box;
@@ -263,17 +263,17 @@ html[data-calendar-theme="light"] fieldset {
     min-height: 0;
     overflow: hidden;
   }
-  body:not(.is-categories-view) > .site-header {
+  body:has(> .app-shell > .workspace) > .site-header {
     flex: 0 0 auto;
     min-height: 72px;
   }
-  body:not(.is-categories-view) > .app-shell {
+  body:has(> .app-shell > .workspace) > .app-shell {
     flex: 1 1 0;
     min-height: 0;
     padding-block: 4px 8px;
   }
-  body:not(.is-categories-view) > .calendar-footer,
-  body:not(.is-categories-view) > .site-footer {
+  body:has(> .app-shell > .workspace) > .calendar-footer,
+  body:has(> .app-shell > .workspace) > .site-footer {
     flex: 0 0 auto;
     margin-block: 0 8px;
     padding-block: 8px;
@@ -290,17 +290,17 @@ html[data-calendar-theme="light"] fieldset {
 }
 /* Compact chrome on short desktop windows without shrinking text or controls. */
 @media (min-width: 901px) and (max-height: 720px) {
-  body:not(.is-categories-view) > .site-header { min-height: 58px; }
-  body:not(.is-categories-view) > .calendar-footer,
-  body:not(.is-categories-view) > .site-footer { margin-bottom: 4px; padding-block: 4px; }
-  body:not(.is-categories-view) > .app-shell { padding-block: 2px 6px; }
+  body:has(> .app-shell > .workspace) > .site-header { min-height: 58px; }
+  body:has(> .app-shell > .workspace) > .calendar-footer,
+  body:has(> .app-shell > .workspace) > .site-footer { margin-bottom: 4px; padding-block: 4px; }
+  body:has(> .app-shell > .workspace) > .app-shell { padding-block: 2px 6px; }
   body:not(.is-categories-view) .composer-card > .panel-wrap { padding-block: 16px; }
 }
 /* At extreme zoom or a very short viewport, keep every control reachable. */
 @media (min-width: 901px) and (max-height: 350px) {
-  html:has(body:not(.is-categories-view) > .app-shell > .workspace) { height: auto; overflow-y: auto; }
-  body:not(.is-categories-view):has(> .app-shell > .workspace) { height: auto; min-height: 100dvh; overflow-y: auto; }
-  body:not(.is-categories-view) > .app-shell { flex: 1 0 auto; }
+  html:has(body > .app-shell > .workspace) { height: auto; overflow-y: auto; }
+  body:has(> .app-shell > .workspace) { height: auto; min-height: 100dvh; overflow-y: auto; }
+  body:has(> .app-shell > .workspace) > .app-shell { flex: 1 0 auto; }
   body:not(.is-categories-view) > .app-shell > .workspace { height: auto; grid-template-rows: auto; --workspace-card-height: 360px; }
 }
 /* Stacked screens retain normal page scrolling and natural composer height. */
@@ -561,14 +561,73 @@ html[data-calendar-theme="light"] .event-edit-dialog { color-scheme:light; }
   .events-card > .events-list,
   .events-card > .events-calendar-view { overscroll-behavior-y: auto; }
 }
-/* Leave the natural body height on mobile; each card owns its overflow. */
-#eventCategoriesSection .event-categories-workspace.is-desktop-editor {
-  align-items: start;
+/* Categories shares the desktop viewport budget with Home. Keep the card
+   content-sized and reserve the header and action controls before scrolling. */
+@media (min-width: 901px) {
+  body.is-categories-view > .app-shell > #eventCategoriesSection {
+    display: flex !important;
+    flex-direction: column;
+    height: auto;
+    max-height: 100%;
+    min-height: 0;
+    margin: 0 auto;
+    box-sizing: border-box;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior-y: contain;
+    scrollbar-width: thin;
+  }
+  #eventCategoriesSection > .event-categories-heading,
+  #eventCategoriesSection > .event-categories-locked { flex: 0 0 auto; }
+  #eventCategoriesSection > .event-categories-editor {
+    display: flex;
+    flex-direction: column;
+    flex: 0 1 auto;
+    min-height: 0;
+  }
+  #eventCategoriesSection .event-categories-workspace.is-desktop-editor {
+    flex: 0 1 auto;
+    min-height: 0;
+    grid-template-rows: minmax(0, 1fr);
+    align-items: start;
+  }
+  #eventCategoriesSection .is-desktop-editor > .event-categories-list-panel,
+  #eventCategoriesSection .is-desktop-editor > .event-category-desktop-detail {
+    height: auto;
+    min-height: 0;
+    max-height: 100%;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior-y: contain;
+    scrollbar-width: thin;
+    scrollbar-color: #a3a09c transparent;
+  }
+  #eventCategoriesSection .event-categories-toolbar,
+  #eventCategoriesSection .event-categories-actions,
+  #eventCategoriesSection .event-categories-error,
+  #eventCategoriesSection #eventCategoriesRetryButton { flex: 0 0 auto; }
+  #eventCategoriesSection #eventCategoriesRetryButton { align-self: flex-start; }
 }
-#eventCategoriesSection .event-categories-list-panel {
-  max-height: max(260px, calc(100dvh - 240px));
-  overflow-y: auto;
-  scrollbar-width: thin;
+@media (min-width: 901px) and (max-height: 720px) {
+  body.is-categories-view > .app-shell > #eventCategoriesSection { padding: 18px 22px; }
+  #eventCategoriesSection > .event-categories-editor { margin-top: 14px; }
+  #eventCategoriesSection .event-categories-toolbar,
+  #eventCategoriesSection .event-categories-actions { margin-top: 10px; }
+}
+/* In short windows the card itself scrolls so even long status messages and
+   every control remain reachable. The page chrome stays outside the scroll. */
+@media (min-width: 901px) and (max-height: 550px) {
+  #eventCategoriesSection > .event-categories-editor,
+  #eventCategoriesSection .event-categories-workspace.is-desktop-editor { flex: 0 0 auto; }
+  #eventCategoriesSection .event-categories-workspace.is-desktop-editor { grid-template-rows: auto; }
+  #eventCategoriesSection .is-desktop-editor > .event-categories-list-panel,
+  #eventCategoriesSection .is-desktop-editor > .event-category-desktop-detail {
+    max-height: none;
+    overflow: visible;
+  }
+}
+@media (min-width: 901px) and (max-height: 350px) {
+  body.is-categories-view > .app-shell > #eventCategoriesSection { max-height: none; overflow: visible; }
 }
 
 /* Short, restrained motion. Hidden panels remain removed from the layout. */
