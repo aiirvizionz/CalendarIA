@@ -73,10 +73,6 @@ test('producción inicia sin proveedores externos y reporta estado degradado', a
   assert.deepEqual(await response.json(), {
     ok: true,
     service: 'calendaria',
-    integrations: {
-      gemini: false,
-      google: false,
-    },
   });
 });
 
@@ -253,12 +249,12 @@ test('Redis caído no bloquea health ni páginas públicas ni una sesión anóni
   await waitForServer(state);
   const first=await fetch(origin+'/health');
   assert.equal(first.status,200);
-  assert.equal((await first.json()).redis,'unknown');
+  assert.deepEqual(await first.json(),{ok:true,service:'calendaria'});
   assert.equal((await fetch(origin)).status,200);
   const anonymous=await fetch(origin+'/api/session');
   assert.equal(anonymous.status,200);
   assert.equal((await anonymous.json()).authenticated,false);
   const health=await fetch(origin+'/health');
   assert.equal(health.status,200);
-  assert.equal((await health.json()).redis,'unavailable');
+  assert.deepEqual(await health.json(),{ok:true,service:'calendaria'});
 });

@@ -44,12 +44,15 @@ const state = {
   eventsError: '',
   eventsLoading: false,
   reconcileTimer: null,
+  reconcileAttempt: 0,
+  pendingCreated: new Map(),
+  refreshGeneration: 0,
 };
 
 const $ = (id) => document.getElementById(id);
 
 function clearDefaultSelections() {
-  document.querySelectorAll('#categoryOptions input, [data-reminder-group="manual"] input, [data-reminder-group="review"] input')
+  document.querySelectorAll('#categoryOptions input, [data-reminder-group="review"] input')
     .forEach((input) => {
       input.checked = false;
     });
@@ -250,6 +253,8 @@ function updateAuthUI() {
   const statusKnown = state.session.integrations !== null;
   const sessionError = Boolean(state.session.sessionError);
   const authenticated = Boolean(state.session.authenticated);
+  document.body.classList.toggle('is-authenticated', authenticated);
+  if(!authenticated){state.pendingCreated.clear();if(state.reconcileTimer)window.clearTimeout(state.reconcileTimer);}
   const googleConfigured = integrationEnabled('google');
   const geminiConfigured = integrationEnabled('gemini');
   const aiAvailable = authenticated && geminiConfigured;
@@ -383,7 +388,9 @@ function renderEvents() {
     const edit = fragment.querySelector('.edit-event');
     edit.hidden = event.creatorSelf !== true || event.organizerSelf !== true;
     edit.addEventListener('click', () => openEventEditor(event.id, edit));
-    fragment.querySelector('.delete-event').addEventListener('click', () => handleDeleteEvent(event));
+    const remove=fragment.querySelector('.delete-event');
+    remove.hidden=event.creatorSelf!==true || event.organizerSelf!==true;
+    remove.addEventListener('click', () => handleDeleteEvent(event));
     list.appendChild(fragment);
   }
 }
@@ -415,6 +422,7 @@ async function refreshGoogleEvents({ silent = false } = {}) {
     return;
   }
 
+  const generation=++state.refreshGeneration;
   state.eventsError = '';
   state.eventsLoading = true;
   updateAuthUI();
@@ -422,12 +430,20 @@ async function refreshGoogleEvents({ silent = false } = {}) {
 
   try {
     const result = await listGoogleEvents();
-    state.calendarEvents = Array.isArray(result?.events) ? result.events : [];
+    if (generation!==state.refreshGeneration || !state.session.authenticated) return;
+    const remote=Array.isArray(result?.events) ? result.events : [];
+    for (const [id,pending] of state.pendingCreated) {
+      if(remote.some(event=>eventIdentity(event)===id))state.pendingCreated.delete(id);
+      else if(Date.now()<pending.until)remote.push(pending.event);
+      else state.pendingCreated.delete(id);
+    }
+    state.calendarEvents = remote;
     state.calendarEventsLoaded = true;
     state.eventsError = '';
     renderEvents();
     if (!silent) showToast('Google Calendar actualizado', 'success');
   } catch (error) {
+    if (generation!==state.refreshGeneration) return;
     if (error?.code === 'GOOGLE_AUTH_EXPIRED' || error?.code === 'AUTH_REQUIRED') {
       state.session = { authenticated: false, integrations: state.session.integrations };
       window.dispatchEvent(new CustomEvent('calendaria:session-updated', { detail: state.session }));
@@ -440,18 +456,27 @@ async function refreshGoogleEvents({ silent = false } = {}) {
       if (!silent) showToast(state.eventsError, 'error');
     }
   } finally {
-    state.eventsLoading = false;
-    updateAuthUI();
-    renderEvents();
+    if(generation===state.refreshGeneration){state.eventsLoading = false;updateAuthUI();renderEvents();}
   }
 }
 
-function scheduleCalendarReconciliation() {
-  if (state.reconcileTimer) window.clearTimeout(state.reconcileTimer);
-  state.reconcileTimer = window.setTimeout(() => {
-    state.reconcileTimer = null;
-    refreshGoogleEvents({ silent: true });
-  }, 1400);
+function scheduleCalendarReconciliation(reset = true) {
+  if(reset)state.reconcileAttempt=0;
+  if(state.reconcileTimer)window.clearTimeout(state.reconcileTimer);
+  const delays=[1000,3000,8000];
+  if(!state.pendingCreated.size || state.reconcileAttempt>=delays.length)return;
+  state.reconcileTimer=window.setTimeout(async()=>{
+    state.reconcileTimer=null;
+    state.reconcileAttempt++;
+    await refreshGoogleEvents({silent:true});
+    if(state.pendingCreated.size)scheduleCalendarReconciliation(false);
+  },delays[state.reconcileAttempt]);
+}
+function trackCreated(event){
+  if(!event?.id)return;
+  state.pendingCreated.set(eventIdentity(event),{event,until:Date.now()+120000});
+  mergeCalendarEvent(event);
+  scheduleCalendarReconciliation();
 }
 
 async function saveEvent(event) {
@@ -460,7 +485,6 @@ async function saveEvent(event) {
   }
 
   const result = await createGoogleEvent(event);
-  if (result?.event?.id) mergeCalendarEvent(result.event);
 
   showToast(
     result?.duplicate
@@ -468,18 +492,29 @@ async function saveEvent(event) {
       : 'Evento guardado en Google Calendar',
     'success',
   );
-  scheduleCalendarReconciliation();
   return result;
 }
 
+function confirmDelete(message) {
+  return new Promise(resolve=>{
+    const dialog=document.createElement('dialog');
+    dialog.className='nav-overlay';
+    dialog.setAttribute('aria-label','Eliminar evento');
+    dialog.innerHTML='<form method="dialog" class="nav-modal"><h2>Eliminar evento</h2><p></p><div class="nav-modal-actions"><button class="nav-action" value="cancel">Cancelar</button><button class="nav-action nav-action-danger" value="delete">Eliminar</button></div></form>';
+    dialog.querySelector('p').textContent=message;
+    dialog.addEventListener('close',()=>{const accepted=dialog.returnValue==='delete';dialog.remove();resolve(accepted);},{once:true});
+    document.body.append(dialog);dialog.showModal();dialog.querySelector('button').focus();
+  });
+}
 async function handleDeleteEvent(event) {
   const targetId = event.deleteId || event.id;
   const subject = event.recurring ? 'la serie recurrente' : 'el evento';
-  const confirmed = window.confirm(`¿Eliminar ${subject} “${event.title}” de Google Calendar?`);
+  const confirmed = await confirmDelete(`¿Eliminar ${subject} “${event.title}” de Google Calendar?`);
   if (!confirmed) return;
 
   try {
     await deleteGoogleEvent(targetId);
+    state.pendingCreated.delete(targetId);
     state.calendarEvents = state.calendarEvents.filter((candidate) => eventIdentity(candidate) !== targetId);
     renderEvents();
     showToast(event.recurring ? 'Serie recurrente eliminada de Google Calendar' : 'Evento eliminado de Google Calendar', 'success');
@@ -512,12 +547,44 @@ function eventFromReviewForm() {
   };
 }
 
+function showFieldError(control, message) {
+  if (!control) return;
+  const id = control.id + '-error';
+  let error = document.getElementById(id);
+  if (!error) {
+    error = document.createElement('p');
+    error.id = id;
+    error.className = 'field-validation-error';
+    error.setAttribute('role','alert');
+    control.insertAdjacentElement('afterend',error);
+  }
+  error.textContent=message;
+  control.setAttribute('aria-invalid','true');
+  const described=new Set((control.getAttribute('aria-describedby')||'').split(/\s+/).filter(Boolean));
+  described.add(id);control.setAttribute('aria-describedby',[...described].join(' '));
+  control.focus();
+  const clear=()=>{
+    error.remove();control.removeAttribute('aria-invalid');
+    const remaining=(control.getAttribute('aria-describedby')||'').split(/\s+/).filter(value=>value&&value!==id);
+    if(remaining.length)control.setAttribute('aria-describedby',remaining.join(' '));else control.removeAttribute('aria-describedby');
+    control.removeEventListener('input',clear);control.removeEventListener('change',clear);
+  };
+  control.addEventListener('input',clear);control.addEventListener('change',clear);
+}
 function validateClientEvent(event) {
-  if (!event.title || event.title.length > 120) throw new Error('Escribe un título válido');
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(event.date)) throw new Error('Selecciona una fecha válida');
-  if (!event.allDay && !/^([01]\d|2[0-3]):[0-5]\d$/.test(event.time)) throw new Error('Selecciona una hora válida');
+  const reviewing=!$('reviewPanel').classList.contains('is-hidden');
+  const fail=(message,manualId,reviewId)=>{
+    const control=$(reviewing?reviewId:manualId);
+    showFieldError(control,message);throw new Error(message);
+  };
+  if (!event.title || event.title.length > 120) fail('Escribe un título válido','manualTitle','reviewTitleInput');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(event.date)) fail('Selecciona una fecha válida','manualDate','reviewDateInput');
+  if (!event.allDay && !/^([01]\d|2[0-3]):[0-5]\d$/.test(event.time)) fail('Selecciona una hora válida','manualTime','reviewTimeInput');
   const categories = document.querySelectorAll('#categoryOptions [data-event-type-choice="true"] input[name="category"]');
-  if (![...categories].some(input => input.value === event.category)) throw new Error('Selecciona una categoría válida');
+  if (![...categories].some(input => input.value === event.category)) {
+    const control=reviewing?$('reviewCategoryInput'):[...categories][0];
+    showFieldError(control,'Selecciona una categoría válida');throw new Error('Selecciona una categoría válida');
+  }
   return event;
 }
 
@@ -526,7 +593,9 @@ function showReview(event) {
   $('reviewTitleInput').value = event.title || '';
   $('reviewDateInput').value = event.date || '';
   $('reviewTimeInput').value = event.time || '';
-  $('reviewCategoryInput').selectedIndex = -1;
+  const categorySelect=$('reviewCategoryInput');
+  const available=[...categorySelect.options].filter(option=>option.value&&!option.disabled);
+  categorySelect.value=available.some(option=>option.value===event.category)?event.category:available.find(option=>option.value==='otro')?.value||available[0]?.value||'';
   setSelectedReminders('review', Array.isArray(event.reminders) ? event.reminders : []);
   mountAdvancedReview($('reviewAdvancedOptions'), state.pendingEvent, $('reviewTimeInput'));
   $('panelManual').classList.add('is-hidden');
@@ -639,7 +708,7 @@ async function beginRecording() {
       .finally(resetVoiceUI);
   } catch (error) {
     resetVoiceUI();
-    showToast(errorMessage(error), 'error');
+    showToast(['NotAllowedError','PermissionDeniedError','SecurityError'].includes(error?.name) ? 'Permite el micrófono en los ajustes del navegador y vuelve a intentarlo.' : errorMessage(error), 'error');
   }
 }
 
@@ -796,6 +865,7 @@ async function initialize() {
   $('manualDate').value = localDateValue();
   bindTabs();
   bindEvents();
+  window.addEventListener('calendaria:event-created',event=>{if(state.session.authenticated)trackCreated(event.detail);});
   window.addEventListener('calendaria:session-expired', () => {
     state.session = { authenticated: false, integrations: state.session.integrations };
     window.dispatchEvent(new CustomEvent('calendaria:session-updated', { detail: state.session }));

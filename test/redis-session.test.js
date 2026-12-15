@@ -20,7 +20,7 @@ test('remote session stores encrypted payload and revokes stale reference',async
   const session=await setSession(res,{user:{sub:'account'},csrfToken:'csrf',accessToken:'secret-access',refreshToken:'secret-refresh'});
   const req={headers:{cookie:res.headers[0].split(';')[0]}};
   assert.equal((await readSession(req)).accessToken,'secret-access');
-  assert.ok(commands[0].includes('2592000'));
+  assert.ok(commands[0].includes('604800'));
   assert.doesNotMatch([...data.values()][0],/secret-access|secret-refresh/);
   const grantRes={headers:[],append(_name,value){this.headers.push(value);}};
   await setGoogleGrant(grantRes,{sub:'account',refreshToken:'secret-refresh'});

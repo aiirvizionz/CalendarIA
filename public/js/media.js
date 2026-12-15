@@ -1,6 +1,5 @@
 const IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const IMAGE_MAX_BYTES = 4 * 1024 * 1024;
-const IMAGE_TARGET_BYTES = 1.6 * 1024 * 1024;
 const IMAGE_MAX_DIMENSION = 1600;
 const AUDIO_MAX_DURATION_MS = 60_000;
 const AUDIO_TARGET_SAMPLE_RATE = 16_000;
@@ -24,7 +23,7 @@ function canvasToBlob(canvas, type, quality) {
 }
 
 async function optimizeImage(file) {
-  if (typeof createImageBitmap !== 'function') return file;
+  if (typeof createImageBitmap !== 'function') throw new Error('Este navegador no permite preparar imágenes de forma segura.');
 
   let bitmap;
   try {
@@ -34,21 +33,18 @@ async function optimizeImage(file) {
     const width = Math.max(1, Math.round(bitmap.width * scale));
     const height = Math.max(1, Math.round(bitmap.height * scale));
 
-    if (scale === 1 && file.size <= IMAGE_TARGET_BYTES) return file;
 
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
     const context = canvas.getContext('2d', { alpha: true });
-    if (!context) return file;
+    if (!context) throw new Error('No se pudo preparar la imagen');
     context.drawImage(bitmap, 0, 0, width, height);
 
     const outputType = file.type === 'image/png' ? 'image/webp' : file.type;
     const optimized = await canvasToBlob(canvas, outputType, outputType === 'image/png' ? undefined : 0.82);
-    if (!optimized || optimized.size >= file.size) return file;
+    if (!optimized) throw new Error('No se pudo preparar la imagen');
     return optimized;
-  } catch {
-    return file;
   } finally {
     bitmap?.close?.();
   }

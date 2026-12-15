@@ -8,7 +8,7 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = DEFAULT_TIMEOUT_M
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    return await fetch(url, { ...options, signal: controller.signal });
+    return await fetch(url, { ...options, redirect: 'error', signal: controller.signal });
   } finally {
     clearTimeout(timeout);
   }
@@ -71,12 +71,12 @@ async function replaceEventTypes(accessToken, eventTypes) {
 }
 
 async function deleteEventTypes(accessToken) {
-  if (!config.supabaseUrl || !accessToken) return;
+  if (!config.supabaseUrl || !accessToken) throw Object.assign(new Error('No se pudo conectar a las preferencias'),{statusCode:503,code:'SUPABASE_EVENT_TYPES_UNAVAILABLE'});
   const response = await fetchWithTimeout(`${config.supabaseUrl}/functions/v1/event-types`, {
     method: 'DELETE',
     headers: { Authorization: `Bearer ${accessToken}` },
   });
-  if (!response.ok && response.status !== 404) {
+  if (!response.ok) {
     const error = new Error('No se pudieron eliminar las preferencias de tipos de evento');
     error.statusCode = response.status === 401 ? 401 : 502;
     error.code = response.status === 401 ? 'SUPABASE_GOOGLE_AUTH_REQUIRED' : 'SUPABASE_EVENT_TYPES_ERROR';

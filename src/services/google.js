@@ -14,8 +14,8 @@ function calendarEventsUrl(calendarId = 'primary') {
   return 'https://www.googleapis.com/calendar/v3/calendars/' + encodeURIComponent(calendarId) + '/events';
 }
 const DEFAULT_TIMEOUT_MS = 15000;
-const CALENDAR_PAGE_SIZE = 2500;
-const MAX_CALENDAR_EVENTS = 5000;
+const CALENDAR_PAGE_SIZE = 250;
+const MAX_CALENDAR_EVENTS = 500;
 const CATEGORY_COLOR_IDS = Object.freeze({
   examen: '11',
   estudio: '2',
@@ -316,8 +316,8 @@ function normalizeCalendarEvent(event, recurrence = null) {
     creatorSelf: Boolean(event?.creator?.self),
     organizerSelf: Boolean(event?.organizer?.self),
     recurringEventId,
-    recurring: Boolean(recurringEventId),
-    recurrence: recurringEventId ? recurrence || { frequency: 'custom', interval: 1 } : null,
+    recurring: Boolean(recurringEventId || event?.recurrence?.length),
+    recurrence: recurringEventId || event?.recurrence?.length ? recurrence || { frequency: 'custom', interval: 1 } : null,
   };
 }
 
@@ -351,8 +351,10 @@ function selectUpcomingOwnedEvents(expandedEvents, recurrenceById = new Map(), n
 async function listCalendarPages(accessToken, query, maxEvents = MAX_CALENDAR_EVENTS, calendarId = 'primary') {
   const events = [];
   let pageToken = '';
+  let pages = 0;
 
   do {
+    pages++;
     const params = new URLSearchParams(query);
     if (pageToken) params.set('pageToken', pageToken);
     const response = await fetchWithTimeout(`${calendarEventsUrl(calendarId)}?${params.toString()}`, {
@@ -365,7 +367,7 @@ async function listCalendarPages(accessToken, query, maxEvents = MAX_CALENDAR_EV
       if (events.length >= maxEvents) break;
     }
     pageToken = events.length < maxEvents ? String(payload?.nextPageToken || '') : '';
-  } while (pageToken);
+  } while (pageToken && pages < 4);
 
   return events;
 }
@@ -593,7 +595,8 @@ async function updateCalendarEvent(accessToken, googleEventId, input, timeZone, 
   const categories = Object.hasOwn(input, 'category') ? await resolveCategories(accessToken) : [];
   const patch = buildCalendarEditPatch(original, input, timeZone, categories);
   if (!Object.keys(patch).length) return original;
-  const url = GOOGLE_CALENDAR_URL + '/' + encodeURIComponent(googleEventId) + '?sendUpdates=all';
+  const sendUpdates = input?.notifyGuests === true ? 'all' : 'none';
+  const url = GOOGLE_CALENDAR_URL + '/' + encodeURIComponent(googleEventId) + '?sendUpdates=' + sendUpdates;
   const response = await fetchWithTimeout(url, {
     method: 'PATCH',
     headers: { Authorization: 'Bearer ' + accessToken, 'Content-Type':'application/json', 'If-Match': original.etag },
@@ -605,25 +608,30 @@ async function updateCalendarEvent(accessToken, googleEventId, input, timeZone, 
 
 async function deleteCalendarEvent(accessToken, googleEventId) {
   const url = `${GOOGLE_CALENDAR_URL}/${encodeURIComponent(googleEventId)}`;
+  const lookup = await fetchWithTimeout(url, { headers: { Authorization: `Bearer ${accessToken}` } });
+  if (lookup.status === 404 || lookup.status === 410) return;
+  const original = await readGoogleResponse(lookup, 'No se pudo comprobar el evento');
+  if (!original?.id || original.creator?.self !== true || original.organizer?.self !== true ||
+      original.locked || (original.eventType || 'default') !== 'default') {
+    throw editError('No tienes permiso para eliminar este evento desde CalendarIA.', 403, 'EVENT_NOT_EDITABLE');
+  }
   const response = await fetchWithTimeout(url, {
     method: 'DELETE',
-    headers: { Authorization: `Bearer ${accessToken}` },
+    headers: { Authorization: `Bearer ${accessToken}`, ...(original.etag ? {'If-Match':original.etag} : {}) },
   });
+  if (response.status === 412) throw editError('El evento cambió. Actualiza la agenda.', 409, 'EVENT_CONFLICT');
   if (response.status === 204 || response.status === 410) return;
   await readGoogleResponse(response, 'No se pudo eliminar el evento de Google Calendar');
 }
 
 async function revokeToken(token) {
-  if (!token) return;
-  try {
-    await fetchWithTimeout(GOOGLE_REVOKE_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ token }),
-    }, 5000);
-  } catch {
-    // Logout must still clear the server session if Google is unavailable.
-  }
+  if (!token) throw editError('No hay una autorización para revocar.', 409, 'GOOGLE_AUTH_REQUIRED');
+  const response = await fetchWithTimeout(GOOGLE_REVOKE_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ token }),
+  }, 5000);
+  if (!response.ok) throw editError('No se pudo confirmar la revocación de Google. Reintenta.', 503, 'GOOGLE_REVOKE_UNAVAILABLE');
 }
 
 module.exports = {

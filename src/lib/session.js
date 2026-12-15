@@ -7,7 +7,7 @@ const { redisCommand, unavailable } = require('./redis-rest');
 const SESSION_COOKIE = 'calendaria_session';
 const OAUTH_COOKIE = 'calendaria_oauth';
 const GOOGLE_GRANT_COOKIE = 'calendaria_google_grant';
-const SESSION_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
+const SESSION_MAX_AGE_SECONDS = 7 * 24 * 60 * 60;
 const SESSION_MAX_AGE_MS = SESSION_MAX_AGE_SECONDS * 1000;
 const GOOGLE_GRANT_MAX_AGE_SECONDS = 180 * 24 * 60 * 60;
 const GOOGLE_GRANT_MAX_AGE_MS = GOOGLE_GRANT_MAX_AGE_SECONDS * 1000;
@@ -51,14 +51,15 @@ function parseCookies(header = '') {
     if (separator < 0) return cookies;
     const name = pair.slice(0, separator).trim();
     const value = pair.slice(separator + 1).trim();
-    if (!name) return cookies;
+    if (!name || ['__proto__','constructor','prototype'].includes(name)) return cookies;
+    if (Object.hasOwn(cookies,name)) { cookies[name] = null; return cookies; }
     try {
       cookies[name] = decodeURIComponent(value);
     } catch {
       cookies[name] = value;
     }
     return cookies;
-  }, {});
+  }, Object.create(null));
 }
 
 function cookie(name, value, options = {}) {
@@ -90,21 +91,20 @@ function readSession(req) {
 }
 
 function validateSession(session) {
-  if (!session || session.expiresAt <= Date.now() || !session.user?.sub || !session.csrfToken) {
+  if (!session || !Number.isFinite(session.issuedAt) || session.issuedAt + SESSION_MAX_AGE_MS <= Date.now() || session.expiresAt <= Date.now() || !session.user?.sub || !session.csrfToken) {
     return null;
   }
   return session;
 }
 
 function setSession(res, session) {
-  const storedSession = {
-    ...session,
-    expiresAt: Date.now() + SESSION_MAX_AGE_MS,
-  };
-  if (config.features.redisSessions) return writeRemoteCookie(res, SESSION_COOKIE, 'session', storedSession, SESSION_MAX_AGE_SECONDS);
-  setEncryptedCookie(res, SESSION_COOKIE, storedSession, {
-    maxAge: SESSION_MAX_AGE_SECONDS,
-  });
+  const issuedAt = session.issuedAt ?? Date.now();
+  const expiresAt = Math.min(issuedAt + SESSION_MAX_AGE_MS, session.expiresAt ?? Infinity);
+  const maxAge = Math.ceil((expiresAt - Date.now()) / 1000);
+  if (maxAge <= 0) throw authRequired();
+  const storedSession = { ...session, issuedAt, expiresAt };
+  if (config.features.redisSessions) return writeRemoteCookie(res, SESSION_COOKIE, 'session', storedSession, maxAge);
+  setEncryptedCookie(res, SESSION_COOKIE, storedSession, { maxAge });
   return storedSession;
 }
 

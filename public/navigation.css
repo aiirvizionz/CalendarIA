@@ -685,3 +685,22 @@ html[data-calendar-theme="light"] .event-edit-dialog { color-scheme:light; }
     transition: none !important;
   }
 }
+
+/* Public value and accessible keyboard navigation without changing authenticated layout. */
+.home-intro { grid-column:1/-1; margin:0; color:var(--text); }
+.home-intro h1 { font-size:clamp(1.3rem,2.2vw,1.8rem); margin:0 0 6px; }
+.home-intro p { margin:0; line-height:1.5; }
+.home-intro a { color:inherit; text-decoration:underline; }
+.is-authenticated .home-intro { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+@media (min-width:901px) {
+  body:not(.is-authenticated):not(.is-categories-view) > .app-shell > .workspace { grid-template-rows:auto minmax(0,1fr); }
+}
+.skip-link { position:fixed; z-index:9999; top:8px; left:8px; padding:12px; background:#fff; color:#161616; transform:translateY(-160%); }
+.skip-link:focus { transform:none; }
+#dropZone:focus-within { outline:2px solid currentColor; outline-offset:3px; }
+input[aria-invalid="true"],select[aria-invalid="true"] { outline:2px solid #b3261e; }
+@media (max-width:767px) {
+  .field-grid > *, .field input[type="date"], .field input[type="time"] { min-width:0; max-width:100%; box-sizing:border-box; }
+}
+
+.field-validation-error { color:#b3261e; font-size:.82rem; margin:5px 0 0; }
