@@ -1,5 +1,6 @@
 import postgres from 'npm:postgres@3.4.8';
 import { createCategoryStore, isTransient } from './category-store.mjs';
+import { validateTokenClaims, readLimitedJson } from './token-claims.mjs';
 
 const GOOGLE_USERINFO_URL = 'https://openidconnect.googleapis.com/v1/userinfo';
 const DEFAULT_EVENT_TYPES = Object.freeze([
@@ -55,7 +56,14 @@ async function health() {
 async function googleIdentity(req: Request) {
   const authorization = String(req.headers.get('authorization') || '');
   const match = authorization.match(/^Bearer\s+(.+)$/i);
-  if (!match) return null;
+  if (!match || match[1].length > 4096) return null;
+  const clientId=Deno.env.get('GOOGLE_OAUTH_CLIENT_ID');
+  if(!clientId)throw Object.assign(new Error('OAuth audience unavailable'),{code:'DB_CONFIGURATION'});
+  const inspection=await fetch('https://oauth2.googleapis.com/tokeninfo?'+new URLSearchParams({access_token:match[1]}),{signal:AbortSignal.timeout(5000),redirect:'error'});
+  if(inspection.status===400||inspection.status===401||inspection.status===403)return null;
+  if(!inspection.ok)throw Object.assign(new Error('Google identity unavailable'),{code:'IDENTITY_UNAVAILABLE'});
+  const claims=await inspection.json();
+  if(!validateTokenClaims(claims,clientId))return null;
 
   const response = await fetch(GOOGLE_USERINFO_URL, {
     headers: { Authorization: `Bearer ${match[1]}` },
@@ -65,7 +73,7 @@ async function googleIdentity(req: Request) {
   if (!response.ok) throw Object.assign(new Error('Google identity unavailable'), { code: 'IDENTITY_UNAVAILABLE' });
   const profile = await response.json();
   const sub = typeof profile?.sub === 'string' ? profile.sub.trim() : '';
-  if (!sub || sub.length > 255) return null;
+  if (!sub || sub.length > 255 || (claims.sub && claims.sub!==sub) || (claims.user_id && claims.user_id!==sub)) return null;
   return { sub };
 }
 
@@ -127,7 +135,7 @@ Deno.serve(async (req: Request) => {
 
     if (req.method === 'PUT') {
       let body: Record<string, unknown>;
-      try { body = await req.json(); } catch { return json({ error: { code: 'INVALID_JSON', message: 'Invalid JSON body' } }, 400); }
+      try { body = await readLimitedJson(req); } catch (error) { return json({ error: { code: error?.status===413?'PAYLOAD_TOO_LARGE':'INVALID_JSON', message: 'Invalid or oversized JSON body' } }, error?.status===413?413:400); }
       try {
         const eventTypes = await database().replace(identity.sub, validateReplacement(body?.eventTypes));
         return json({ eventTypes });

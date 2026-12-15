@@ -31,7 +31,7 @@ test('PATCH targets only the chosen occurrence and sends If-Match',async(t)=>{
   global.fetch=async(url,options)=>{calls.push({url,options});return {ok:true,status:200,text:async()=>JSON.stringify(original)};};
   await updateCalendarEvent('token','instance-1',{etag:original.etag,title:'Nueva clase'},zone,()=>{throw Error('No category lookup expected');});
   assert.equal(calls.length,2);
-  assert.match(calls[1].url,/\/instance-1\?sendUpdates=all$/);
+  assert.match(calls[1].url,/\/instance-1\?sendUpdates=none$/);
   assert.equal(calls[1].options.headers['If-Match'],original.etag);
   assert.deepEqual(JSON.parse(calls[1].options.body),{summary:'Nueva clase'});
 });

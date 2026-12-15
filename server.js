@@ -11,7 +11,7 @@ dotenv.config({ quiet: true });
 const config = require('./src/config');
 const { ValidationError, validateEvent } = require('./src/lib/event');
 const { createRateLimiter } = require('./src/lib/rate-limit');
-const { redisStatus } = require('./src/lib/redis-rest');
+const { reserveAiBudget } = require('./src/lib/ai-budget');
 const {
   clearGoogleGrant,
   clearOAuthState,
@@ -36,6 +36,8 @@ const {
   getUserInfo,
   listCalendarEvents,
   revokeToken,
+  normalizeCalendarEvent,
+  parseRecurrenceRule,
   resolveLoginRefreshToken,
   updateCalendarEvent,
   getEditableCalendarEvent,
@@ -45,6 +47,7 @@ const { listCalendarMonthEvents } = require('./src/services/google-calendar-mont
 const { syncCalendar, acceptNotification, releaseSync } = require('./src/services/calendar-sync');
 const {
   listEventTypes,
+  deleteEventTypes,
   replaceEventTypes,
   resolveEventTypeColor,
 } = require('./src/services/supabase');
@@ -196,13 +199,12 @@ app.get('/health', (req, res) => {
   res.status(200).json({
     ok: true,
     service: 'calendaria',
-    integrations: config.integrations,
-    ...(redisStatus() !== 'disabled' ? { redis: redisStatus() } : {}),
   });
 });
 
 app.use(publicLimiter);
-app.use('/api', express.json({ limit: '12mb', strict: true, type: 'application/json' }));
+const smallJson = express.json({ limit: '32kb', strict: true, type: 'application/json' });
+app.use('/api', (req,res,next) => req.method === 'POST' && req.path === '/ai/analyze' ? next() : smallJson(req,res,next));
 
 app.get('/api/observability/config', (req, res) => {
   res.json({
@@ -297,7 +299,7 @@ app.get('/api/auth/google/callback', requireGoogleIntegration, async (req, res) 
 
     const tokens = await exchangeAuthorizationCode(code, oauthState.verifier);
     const user = await getUserInfo(tokens.access_token);
-    if (!user?.sub || !user?.email) {
+    if (!user?.sub || !user?.email || user.email_verified !== true) {
       const error = new Error('Google no devolvió un perfil válido');
       error.statusCode = 502;
       error.code = 'GOOGLE_PROFILE_INVALID';
@@ -357,11 +359,12 @@ app.post('/api/auth/logout', requireSession, requireCsrf, async (req, res, next)
 
 app.post('/api/auth/google/disconnect', requireSession, requireCsrf, async (req, res, next) => {
   try {
-    const token = req.session.refreshToken || req.session.accessToken;
-    await clearSession(req, res);
-    await clearGoogleGrant(res, req);
+    const accessToken = await googleContext(req, res);
+    await deleteEventTypes(accessToken);
+    await revokeToken(req.session.refreshToken || accessToken);
     await releaseSync(req.session);
-    await revokeToken(token);
+    await clearGoogleGrant(res, req);
+    await clearSession(req, res);
     return res.status(204).end();
   } catch(error){return next(error);}
 });
@@ -373,13 +376,21 @@ app.post(
   requireGeminiIntegration,
   aiIpLimiter,
   aiUserLimiter,
+  express.json({ limit: '12mb', strict: true, type: 'application/json' }),
   async (req, res, next) => {
+    let release;
+    const controller = new AbortController();
+    const abort = () => { if (!res.writableEnded) controller.abort(); };
+    res.on('close', abort);
     try {
-      const event = await analyzeEvent(req.body, getTimeZone(req), req.requestId);
-      return res.json({ event });
+      release = await reserveAiBudget(req.session.user.sub);
+      const eventTypes = await listEventTypes(await googleContext(req,res));
+      if (!eventTypes.length) throw Object.assign(new Error('No se encontraron categorías guardadas'),{statusCode:503,code:'SUPABASE_EVENT_TYPES_UNAVAILABLE'});
+      const event = await analyzeEvent({...req.body,eventTypes}, getTimeZone(req), req.requestId, controller.signal);
+      return res.json({ event, eventTypes });
     } catch (error) {
       return next(error);
-    }
+    } finally { release?.(); res.off('close',abort); }
   },
 );
 
@@ -472,6 +483,7 @@ app.post(
       if (req.body.calendarId != null && req.body.calendarId !== calendarId) throw new ValidationError('Solo se permite el calendario principal de Google');
       const result = await createCalendarEvent(accessToken, { ...event, googleColorId }, timeZone, calendarId);
       return res.status(result.duplicate ? 200 : 201).json({
+        event: normalizeCalendarEvent(result.event, parseRecurrenceRule(result.event.recurrence)),
         googleEventId: result.event.id,
         htmlLink: result.event.htmlLink || '',
         duplicate: Boolean(result.duplicate),
@@ -567,7 +579,8 @@ app.use(express.static(publicDir, {
 }));
 
 app.use((req, res) => {
-  res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Recurso no encontrado' } });
+  if (req.path.startsWith('/api/') || !req.accepts('html')) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Recurso no encontrado' } });
+  res.status(404).set('X-Robots-Tag','noindex').type('html').send('<!doctype html><html lang="es"><meta charset="utf-8"><title>404 · CalendarIA</title><h1>Página no encontrada</h1><p><a href="/">Volver a CalendarIA</a></p></html>');
 });
 
 if (sentryEnabled) {
@@ -591,6 +604,8 @@ app.use(async (error, req, res, next) => {
   const safeMessage = code === 'GOOGLE_REFRESH_UNAVAILABLE'
     ? 'Google no pudo renovar la conexión temporalmente. Espera un momento y vuelve a intentarlo.'
     : code === 'SUPABASE_EVENT_TYPES_UNAVAILABLE' ? 'La sincronización de categorías no está disponible temporalmente. Tus categorías guardadas no se han eliminado. Reintenta en un momento.'
+    : code === 'AI_BUDGET_UNAVAILABLE' ? 'La IA está temporalmente pausada porque no podemos comprobar su presupuesto compartido. La agenda sigue disponible.'
+    : code === 'GOOGLE_REVOKE_UNAVAILABLE' ? 'No se pudo confirmar la revocación de Google. Reintenta.'
     : code === 'REDIS_UNAVAILABLE' ? 'El servicio compartido no está disponible temporalmente. Intenta de nuevo.'
     : statusCode < 500
       ? (error.type === 'entity.parse.failed' ? 'El cuerpo JSON de la solicitud es inválido' : error.message)

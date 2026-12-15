@@ -387,9 +387,6 @@ async function saveMultipleEvents() {
   state.saving = false;
   renderMultiReview();
 
-  if (savedCount > 0) {
-    window.setTimeout(() => $('refreshEventsButton')?.click(), 250);
-  }
 
   if (!failures.length) {
     showToast(savedCount === 1 ? 'Evento guardado en Google Calendar' : `${savedCount} eventos guardados en Google Calendar`, 'success');

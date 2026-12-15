@@ -40,19 +40,10 @@ export async function listEventTypes() {
 }
 
 export async function analyzeEvent(input) {
-  // Resolve the current saved categories immediately before classification so
-  // Gemini uses their current names instead of any historical storage meaning.
-  const preferences = await listEventTypes();
-  const eventTypes = Array.isArray(preferences?.eventTypes) ? preferences.eventTypes : [];
-  if (!eventTypes.length) {
-    throw new Error('No se encontraron categorías guardadas para analizar el evento');
-  }
-
-  const result = await request('/api/ai/analyze', {
+  return request('/api/ai/analyze', {
     method: 'POST',
-    body: JSON.stringify({ ...input, eventTypes }),
+    body: JSON.stringify(input),
   });
-  return { ...result, eventTypes };
 }
 
 export async function listGoogleEvents() {
@@ -62,10 +53,12 @@ export async function listGoogleEvents() {
 export async function checkCalendarSync() { return request('/api/calendar/sync', {method:'POST',body:'{}'}); }
 
 export async function createGoogleEvent(event) {
-  return request('/api/calendar/events', {
+  const result=await request('/api/calendar/events', {
     method: 'POST',
     body: JSON.stringify({...event,calendarId: 'primary'}),
   });
+  if(result?.event?.id) window.dispatchEvent(new CustomEvent('calendaria:event-created',{detail:result.event}));
+  return result;
 }
 
 export async function getGoogleEvent(googleEventId) {

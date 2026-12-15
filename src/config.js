@@ -20,8 +20,15 @@ function requireCoreEnv(name, fallback = '') {
   return value;
 }
 
-function normalizeBaseUrl(value) {
-  return String(value || 'http://localhost:3000').replace(/\/+$/, '');
+function normalizeBaseUrl(value, name) {
+  const url = new URL(value || 'http://localhost:3000');
+  const loopback = ['localhost','127.0.0.1','[::1]'].includes(url.hostname);
+  if (url.username || url.password || url.search || url.hash || url.pathname !== '/' ||
+      (url.protocol !== 'https:' && !(url.protocol === 'http:' && loopback && name === 'APP_BASE_URL'))) {
+    throw new Error('URL de entorno inválida: ' + name);
+  }
+  if (isProduction && url.protocol !== 'https:' && process.env.RENDER === 'true') throw new Error('HTTPS obligatorio: ' + name);
+  return url.origin;
 }
 
 function sampleRate(name, fallback) {
@@ -52,12 +59,12 @@ const config = Object.freeze({
   nodeEnv: process.env.NODE_ENV || 'development',
   isProduction,
   port: Number.parseInt(process.env.PORT || '3000', 10),
-  appBaseUrl: normalizeBaseUrl(readEnv('APP_BASE_URL')),
+  appBaseUrl: normalizeBaseUrl(readEnv('APP_BASE_URL'), 'APP_BASE_URL'),
   geminiApiKey,
   geminiModel: readEnv('GEMINI_MODEL') || 'gemini-3.5-flash',
   googleClientId,
   googleClientSecret,
-  supabaseUrl: supabaseUrl ? normalizeBaseUrl(supabaseUrl) : '',
+  supabaseUrl: supabaseUrl ? normalizeBaseUrl(supabaseUrl, 'SUPABASE_URL') : '',
   sentry: Object.freeze({
     enabled: Boolean(sentryDsn),
     dsn: sentryDsn,

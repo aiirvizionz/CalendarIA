@@ -30,7 +30,7 @@ test('la política divulga el uso esencial y actual de datos de Google', () => {
   assert.match(policy, /calendaria_session/);
   assert.match(policy, /calendaria_google_grant/);
   assert.match(policy, /AES-256-GCM/);
-  assert.match(policy, /30 días/);
+  assert.match(policy, /7 días/);
   assert.match(policy, /180 días/);
   assert.match(policy, /store: false/);
   assert.match(policy, /Cerrar sesión y revocar el acceso son acciones diferentes/);

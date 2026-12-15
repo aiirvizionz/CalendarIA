@@ -23,5 +23,6 @@ test('cerrar sesión no revoca Google y desconectar sí lo hace', () => {
   assert.doesNotMatch(logoutRoute[0], /revokeToken/);
   assert.ok(disconnectRoute);
   assert.match(disconnectRoute[0], /clearGoogleGrant\(res, req\)/);
-  assert.match(disconnectRoute[0], /revokeToken\(token\)/);
+  assert.match(disconnectRoute[0], /await deleteEventTypes\(accessToken\)/);
+  assert.match(disconnectRoute[0], /await revokeToken\(req\.session\.refreshToken \|\| accessToken\)/);
 });

@@ -8,7 +8,7 @@ const GEMINI_INTERACTIONS_URL = 'https://generativelanguage.googleapis.com/v1/in
 const IMAGE_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const AUDIO_MIME_TYPES = new Set(['audio/wav', 'audio/ogg', 'audio/mpeg', 'audio/mp3', 'audio/aac', 'audio/m4a', 'audio/opus']);
 const RETRYABLE_PROVIDER_STATUSES = new Set([408, 429, 500, 502, 503, 504]);
-const MAX_PROVIDER_ATTEMPTS = 3;
+const MAX_PROVIDER_ATTEMPTS = 2;
 const CATEGORY_KEY_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const MAX_AI_CATEGORIES = 12;
 const MAX_MULTIPLE_EVENTS = 30;
@@ -287,13 +287,8 @@ function normalizeAiEventsForCategories(input, eventTypes) {
 }
 
 async function fetchWithTimeout(url, options, timeoutMs = 30_000) {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    return await fetch(url, { ...options, signal: controller.signal });
-  } finally {
-    clearTimeout(timeout);
-  }
+  const timeout = AbortSignal.timeout(timeoutMs);
+  return fetch(url, { ...options, signal: options.signal ? AbortSignal.any([options.signal,timeout]) : timeout });
 }
 
 function extractInteractionText(payload) {
@@ -359,15 +354,15 @@ function createProviderError(status, payload = null) {
   } else if (httpStatus === 401 || httpStatus === 403) {
     code = 'AI_PROVIDER_AUTH_ERROR';
     statusCode = 424;
-    message = 'Gemini rechazó la credencial configurada. Revisa la API key en Render.';
+    message = 'El servicio de IA no está disponible temporalmente.';
   } else if (httpStatus === 404) {
     code = 'AI_MODEL_UNAVAILABLE';
     statusCode = 424;
-    message = `El modelo ${config.geminiModel} no está disponible para esta API key.`;
+    message = 'El servicio de IA no está disponible temporalmente.';
   } else if (httpStatus === 400) {
     code = 'AI_PROVIDER_REQUEST_ERROR';
     statusCode = 422;
-    message = 'Gemini rechazó el formato de análisis. Revisa el log ai_analysis_failed en Render.';
+    message = 'No se pudo procesar el formato de análisis.';
   }
 
   const error = new Error(message);
@@ -398,7 +393,7 @@ function createNetworkError(error) {
 function retryDelayMs(attempt, response = null) {
   const retryAfter = Number(response?.headers?.get?.('retry-after'));
   if (Number.isFinite(retryAfter) && retryAfter > 0) {
-    return Math.min(retryAfter * 1000, 5000);
+    return retryAfter * 1000;
   }
   const base = 400 * (2 ** Math.max(0, attempt - 1));
   return base + Math.floor(Math.random() * 250);
@@ -408,7 +403,7 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function requestInteraction(body, analysisId) {
+async function requestInteraction(body, analysisId, signal) {
   let lastNetworkError = null;
 
   for (let attempt = 1; attempt <= MAX_PROVIDER_ATTEMPTS; attempt += 1) {
@@ -421,8 +416,10 @@ async function requestInteraction(body, analysisId) {
           'x-goog-api-key': config.geminiApiKey,
         },
         body,
+        signal,
       });
     } catch (error) {
+      if (signal?.aborted) throw error;
       lastNetworkError = error;
       if (attempt < MAX_PROVIDER_ATTEMPTS) {
         await sleep(retryDelayMs(attempt));
@@ -441,11 +438,15 @@ async function requestInteraction(body, analysisId) {
       payload = null;
     }
 
-    if (response.ok) return payload;
+    if (response.ok) {
+      const usage=payload?.usageMetadata || payload?.usage || {};
+      logAiEvent('ai_provider_usage',analysisId,{inputTokens:Number(usage.promptTokenCount || usage.total_input_tokens || 0),outputTokens:Number(usage.candidatesTokenCount || usage.total_output_tokens || 0)});
+      return payload;
+    }
 
     if (isRetryableStatus(response.status) && attempt < MAX_PROVIDER_ATTEMPTS) {
-      await sleep(retryDelayMs(attempt, response));
-      continue;
+      const delay=retryDelayMs(attempt,response);
+      if(delay<=5000&&!signal?.aborted){await sleep(delay);continue;}
     }
 
     const providerError = createProviderError(response.status, payload);
@@ -497,7 +498,7 @@ function buildInteractionRequest(request, timeZone, eventTypes) {
   };
 }
 
-async function analyzeEvent(input, timeZone, requestId = '') {
+async function analyzeEvent(input, timeZone, requestId = '', signal) {
   const analysisId = requestId || crypto.randomUUID();
   let request;
   const eventTypes = normalizeAiCategories(input?.eventTypes);
@@ -518,7 +519,7 @@ async function analyzeEvent(input, timeZone, requestId = '') {
   });
 
   const interactionRequest = buildInteractionRequest(request, timeZone, eventTypes);
-  const payload = await requestInteraction(JSON.stringify(interactionRequest), analysisId);
+  const payload = await requestInteraction(JSON.stringify(interactionRequest), analysisId, signal);
 
   const text = extractInteractionText(payload);
   if (!text) {

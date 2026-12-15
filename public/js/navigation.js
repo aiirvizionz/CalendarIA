@@ -1,7 +1,6 @@
 
 /* CalendarIA application navigation. No third-party UI dependencies. */
 const NAV_THEME_KEY = 'calendaria:theme';
-const NAV_VIEW_KEY = 'calendaria:current-view';
 const NAV_REMINDER_KEY = 'calendaria:default-reminders';
 const NAV_ALLOWED_REMINDERS = [10, 60, 360, 1440, 10080];
 const NAV_REMINDER_LABELS = {10:'10 minutos',60:'1 hora',360:'6 horas',1440:'1 día',10080:'1 semana'};
@@ -24,8 +23,6 @@ function navSvg(name) {
 }
 function safeLocalGet(key) { try { return window.localStorage.getItem(key); } catch { return null; } }
 function safeLocalSet(key, value) { try { window.localStorage.setItem(key,value); } catch { /* Preferences remain usable for this tab. */ } }
-function safeSessionGet(key) { try { return window.sessionStorage.getItem(key); } catch { return null; } }
-function safeSessionSet(key, value) { try { window.sessionStorage.setItem(key,value); } catch { /* Optional. */ } }
 function notify(message, kind) {
   const region=document.getElementById('toastRegion');
   if(!region)return;
@@ -87,7 +84,7 @@ function openModal(type) {
       '<div class="nav-settings-group"><h3>Conexión de Google</h3><p id="navSettingsAccount"></p><span id="navSettingsBadge" class="nav-badge">● Conectado</span></div>'+
       '<div class="nav-settings-group"><h3>Avisos predeterminados</h3><p>Estos intervalos se seleccionarán al abrir el formulario manual. Puedes cambiarlos al crear cada evento.</p>'+
       '<div class="nav-notifications">'+NAV_ALLOWED_REMINDERS.map(n=>'<label><input type="checkbox" data-nav-reminder value="'+n+'" '+(reminders.includes(n)?'checked':'')+'>'+NAV_REMINDER_LABELS[n]+'</label>').join('')+'</div></div>'+
-      '<div class="nav-settings-group"><h3>Privacidad y control</h3><p>Tus eventos se guardan en Google Calendar después de que confirmas su creación.</p>'+
+      '<div class="nav-settings-group"><h3>Privacidad y control</h3><p>Tus eventos se guardan en Google Calendar después de que confirmas su creación. Cerrar sesión conserva el permiso de Google para no pedirlo otra vez; Desconectar Google revoca el acceso y elimina las categorías guardadas.</p>'+
       '<a href="/privacy.html" class="nav-action nav-action-link">Política de privacidad ↗</a></div>'+
       '<div class="nav-modal-actions"><button type="button" class="nav-action nav-action-primary" data-nav-save>Guardar preferencias</button>'+
       (navState.session.authenticated?'<button type="button" class="nav-action nav-action-danger" data-nav-disconnect>Desconectar Google</button>':'<button type="button" class="nav-action" data-nav-connect>Conectar Google</button>')+'</div>');
@@ -98,7 +95,7 @@ function openModal(type) {
       '<p class="nav-modal-description">Aquí tienes las funciones principales para organizar tu agenda en unos pocos pasos.</p>'+
       '<div class="nav-help-list">'+
       '<details open><summary>1. Agregar un evento manualmente</summary><p>Escribe el título, selecciona fecha y hora, elige una categoría y configura los avisos. Pulsa Guardar evento para enviarlo a Google Calendar.</p><button type="button" class="nav-action" data-nav-help-tab="manual">Abrir formulario manual</button></details>'+
-      '<details><summary>2. Crear con texto o imagen</summary><p>Describe una actividad o adjunta una captura. Gemini propone los datos del evento; revísalos y confírmalos antes de guardar.</p><button type="button" class="nav-action" data-nav-help-tab="ai">Probar texto o imagen</button></details>'+
+      '<details><summary>2. Crear con texto o imagen</summary><p>Describe una actividad o adjunta una captura. Inicia sesión con Google para usar Gemini. La IA propone los datos del evento; revísalos y confírmalos antes de guardar.</p><button type="button" class="nav-action" data-nav-help-tab="ai">Abrir texto o imagen</button></details>'+
       '<details><summary>3. Crear con la voz</summary><p>Pulsa el micrófono y menciona el evento, fecha y hora. Termina la grabación y revisa los datos que propone la IA.</p><button type="button" class="nav-action" data-nav-help-tab="audio">Abrir voz</button></details>'+
       '<details><summary>4. Consultar y actualizar tu agenda</summary><p>Tus eventos próximos aparecen en el panel de Google Calendar. Usa el botón de actualizar para sincronizar o abre un evento en Google Calendar.</p></details>'+
       '<details><summary>5. Organizar con categorías</summary><p>Abre Categorías en el menú lateral para cambiar nombres y colores. Guarda los cambios para aplicarlos a nuevos eventos.</p><button type="button" class="nav-action" data-nav-open-categories>Ir a Categorías</button></details>'+
@@ -117,22 +114,17 @@ function setMobileOpen(open) {
     toggle.setAttribute('aria-expanded',String(open));
     toggle.setAttribute('aria-label',open?'Cerrar menú':'Abrir menú');
   }
-  if(open)window.setTimeout(()=>document.getElementById('mobileDrawerClose')?.focus(),160);
-  else if(document.activeElement?.closest?.('#appSidebar'))toggle?.focus();
-}
-function confirmUnsaved() {
-  const discard=document.getElementById('eventCategoriesDiscardButton');
-  if(navState.view==='categories' && discard && !discard.disabled){
-    return window.confirm('Tienes cambios de categorías sin guardar. ¿Quieres salir sin guardarlos?');
-  }
-  return true;
+  const sidebar=document.getElementById('appSidebar');
+  const hidden=window.matchMedia('(max-width: 767px)').matches&&!open;
+  if(hidden&&document.activeElement?.closest?.('#appSidebar'))toggle?.focus();
+  if(sidebar){sidebar.inert=hidden;sidebar.setAttribute('aria-hidden',String(hidden));}
+  if(open)window.setTimeout(()=>{if(document.body.classList.contains('is-nav-open'))document.getElementById('mobileDrawerClose')?.focus();},160);
 }
 function goView(view, syncHistory = true) {
-  if(view!==navState.view && !confirmUnsaved())return;
+  // The URL is authoritative. Unsaved drafts stay in this tab.
   navState.view=view;
   document.body.classList.toggle('is-categories-view',view==='categories');
   document.querySelectorAll('#appSidebar [data-nav]').forEach(btn=>btn.classList.toggle('is-active',btn.dataset.nav===view));
-  safeSessionSet(NAV_VIEW_KEY,view);
   if(syncHistory){
     const path=view==='categories'?'/categorias':'/';
     if(window.location.pathname!==path)window.history.pushState({calendariaView:view},'',path+window.location.search);
@@ -153,13 +145,13 @@ function applyReminderDefaults(){
   });
 }
 async function disconnectGoogle(){
-  if(!window.confirm('¿Desconectar Google de CalendarIA? Tendrás que iniciar sesión nuevamente.'))return;
+  if(!window.confirm('¿Desconectar Google de CalendarIA? Esto elimina tus categorías personalizadas de CalendarIA y revoca el acceso de Google. Tus eventos de Google Calendar no se borran.'))return;
   const csrf=navState.session.csrfToken;
   if(!csrf){notify('Recarga la página para comprobar tu sesión antes de desconectar.', 'error');return;}
   try{
     const response=await fetch('/api/auth/google/disconnect',{method:'POST',credentials:'same-origin',headers:{'X-CSRF-Token':csrf,'X-Time-Zone':Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC'}});
     if(!response.ok)throw new Error('No fue posible desconectar Google. Intenta de nuevo.');
-    closeModal();safeSessionSet(NAV_VIEW_KEY,'home');window.location.assign('/?disconnected=1');
+    closeModal();window.location.assign('/?disconnected=1');
   }catch(err){notify(err.message,'error');}
 }
 function navigate(action){
@@ -266,18 +258,19 @@ function initNavigation(){
     if(!document.getElementById('navOverlay')?.open)setMobileOpen(false);
     goView(window.location.pathname==='/categorias'?'categories':'home',false);
   });
+  window.matchMedia('(max-width: 767px)').addEventListener('change',()=>setMobileOpen(false));
+  setMobileOpen(false);
   updateSession(navState.session);
   applyReminderDefaults();
-  const remembered=safeSessionGet(NAV_VIEW_KEY);
-  goView(window.location.pathname==='/categorias'||remembered==='categories'?'categories':'home',false);
+  goView(window.location.pathname==='/categorias'?'categories':'home',false);
 }
 window.addEventListener('calendaria:session-updated',event=>{
   updateSession(event.detail);
-  if(!event.detail?.authenticated&&navState.view==='categories')goView('home');
+
 });
 window.addEventListener('calendaria:session-expired',()=>{
   updateSession({authenticated:false,integrations:navState.session.integrations});
-  if(navState.view==='categories')goView('home');
+
 });
 if(document.readyState==='loading')window.addEventListener('DOMContentLoaded',initNavigation,{once:true});
 else initNavigation();

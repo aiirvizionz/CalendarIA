@@ -168,7 +168,7 @@ Cookie `HttpOnly` cifrada y autenticada con **AES-256-GCM**. Su payload puede co
 - token CSRF;
 - expiración de la sesión.
 
-Su duración máxima configurada es de **30 días**.
+Su duración máxima configurada es de **7 días**.
 
 ### `calendaria_google_grant`
 
@@ -410,7 +410,7 @@ npm run ci
 | ENABLE_DISTRIBUTED_RATE_LIMIT | false | true con URL/token de Redis REST. |
 | UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN | no configuradas | Configurar como secretos de Render. No incluir en el repositorio. |
 
-Redis almacena sesión y concesión cifradas, con TTL de 30/180 días; no almacena eventos. /health es independiente e informa el último estado observado de Redis (unknown, available, unavailable). El limitador conserva contadores locales por instancia y reintenta bajo demanda tras 15 segundos, sin repetir mutaciones. Las referencias remotas existentes fallan de forma segura con 503 durante la caída. Un nuevo inicio de sesión puede crear sesiones cifradas en memoria, con referencias opacas, revocación local, expiración máxima de una hora y límite de 2000 registros. Se pierden al reiniciar o cambiar de instancia. Para una concesión de Google recién verificada sin referencia Redis existente, el respaldo utiliza la cookie HttpOnly cifrada AES-256-GCM del modo predeterminado (180 días), independiente de la sesión. Nunca autoriza una sesión por sí sola: requiere un nuevo flujo OAuth con identidad coincidente y un refresh token válido. Al recuperar Redis, el siguiente inicio guarda la concesión en Redis. No se reutilizan copias de referencias remotas durante una caída. El respaldo de sesiones y cuotas no se comparte entre instancias. El modo predeterminado no cambia OAuth ni sesiones. No habilitar modos opcionales hasta realizar pruebas de integración y revisar las políticas públicas de proveedores. No se ha validado la instalación PWA en todos los navegadores ni el registro real de canales.
+Redis almacena sesión y concesión cifradas, con TTL de 7/180 días; no almacena eventos. /health solo informa vida del proceso; el estado de Redis se registra en logs. El limitador conserva contadores locales por instancia y reintenta bajo demanda tras 15 segundos, sin repetir mutaciones. Las referencias remotas existentes fallan de forma segura con 503 durante la caída. Un nuevo inicio de sesión puede crear sesiones cifradas en memoria, con referencias opacas, revocación local, expiración máxima de una hora y límite de 2000 registros. Se pierden al reiniciar o cambiar de instancia. Para una concesión de Google recién verificada sin referencia Redis existente, el respaldo utiliza la cookie HttpOnly cifrada AES-256-GCM del modo predeterminado (180 días), independiente de la sesión. Nunca autoriza una sesión por sí sola: requiere un nuevo flujo OAuth con identidad coincidente y un refresh token válido. Al recuperar Redis, el siguiente inicio guarda la concesión en Redis. No se reutilizan copias de referencias remotas durante una caída. El respaldo de sesiones y cuotas no se comparte entre instancias. El modo predeterminado no cambia OAuth ni sesiones. No habilitar modos opcionales hasta realizar pruebas de integración y revisar las políticas públicas de proveedores. No se ha validado la instalación PWA en todos los navegadores ni el registro real de canales.
 
 ---
 
@@ -460,3 +460,10 @@ El editor de categorías mantiene una única lista de borradores, compartida por
 ### Consentimiento OAuth
 
 El inicio normal no envía `prompt=consent`. Google decide si necesita autorización. Si el callback no recibe un refresh token nuevo, se comprueba el token guardado únicamente para el mismo `sub` verificado por Google. Solo si no existe uno válido se reinicia OAuth con consentimiento explícito una vez, protegido con un nuevo state y PKCE. Errores temporales no fuerzan consentimiento. Cerrar sesión conserva la concesión; desconectar intenta revocarla. Google puede pedir autorización otra vez al revocar permisos, cambiar scopes, expirar tokens o eliminar cookies.
+
+### Auditoría 2026-12-15 — primera intervención
+
+Se conserva Node.js/Express. La URL gobierna la navegación y la creación devuelve el evento normalizado; se reconcilia por ID con hasta tres lecturas sin sobrescribir inmediatamente lo confirmado. La API limita el JSON general a 32 KB y procesa el cuerpo de IA solo tras autenticar y limitar. El presupuesto IA reserva 30 análisis por cuenta/día, 300 globales/día (UTC), máximo un análisis concurrente por cuenta y ocho por proceso; Redis aplica los límites compartidos cuando está disponible. Activar `AI_REQUIRE_SHARED_BUDGET=true` después de comprobar Redis para exigir presupuesto compartido y fallar cerrado solo para IA; mientras tanto el respaldo por proceso no sobrevive reinicios ni coordina instancias. Los límites cuentan análisis, no dólares; hay hasta dos intentos por análisis. Los nombres de categoría proceden de Supabase, no del cliente. Sesión de 7 días absolutos; las anteriores sin issuedAt se invalidan una vez. Desconectar elimina preferencias antes de revocar y exige confirmación HTTP de Google; si falla un paso, no se anuncia éxito. Cerrar sesión conserva explícitamente la concesión de Google. No se ha verificado el rendimiento ni el flujo real de Google después del despliegue.
+
+La función de categorías exige audiencia OAuth configurada en `GOOGLE_OAUTH_CLIENT_ID` (secret de la Edge Function, es un identificador público, NO el client secret). No desplegar la función endurecida hasta establecer y verificar ese valor. 
+Pendientes: SRI/build con hash, validaciones completas de medios, calendario interactivo, filtros, pruebas E2E/axe/Lighthouse, SCA y configuración de terceros. No se cambian scopes ni se introduce analítica sin revisión de privacidad. 

@@ -141,7 +141,7 @@
           <li>token CSRF;</li>
           <li>fecha de expiración de la sesión.</li>
         </ul>
-        <p>La cookie de sesión tiene una duración máxima configurada de <strong>30 días</strong>. El JavaScript de la página no puede leerla porque utiliza <code>HttpOnly</code>. En producción también utiliza <code>Secure</code> y <code>SameSite=Lax</code>.</p>
+        <p>La cookie de sesión tiene una duración máxima configurada de <strong>7 días</strong>. El JavaScript de la página no puede leerla porque utiliza <code>HttpOnly</code>. En producción también utiliza <code>Secure</code> y <code>SameSite=Lax</code>.</p>
 
         <h3>Concesión persistente de Google</h3>
         <p>CalendarIA utiliza una segunda cookie llamada <code>calendaria_google_grant</code>, también <code>HttpOnly</code> y cifrada con AES-256-GCM. En el modo predeterminado esta cookie puede contener el identificador de Google, el correo electrónico y el refresh token de la concesión autorizada. En modo Redis contiene una referencia opaca a esos datos cifrados. Si Redis no está disponible, un nuevo inicio de sesión puede utilizar una sesión cifrada en memoria del servidor, con referencia opaca y duración máxima de una hora. Para conservar una concesión recién verificada sin referencia remota existente, se utiliza temporalmente el mismo formato de cookie cifrada del modo predeterminado, con duración máxima de 180 días. La concesión no permite iniciar sesión por sí sola: se verifica nuevamente la identidad con Google y la validez del refresh token cuando se reutiliza. Las referencias remotas anteriores no se autentican mediante copias locales. Los límites de solicitudes conservan contadores locales durante la interrupción.</p>
@@ -168,6 +168,7 @@
           <li><strong>Google Calendar API:</strong> consulta y gestión de eventos solicitada por el usuario.</li>
           <li><strong>Google Gemini API:</strong> análisis del texto, imagen o audio que el usuario envía directamente para generar una propuesta de evento.</li>
           <li><strong>Render:</strong> infraestructura de alojamiento y ejecución del servidor.</li>
+          <li><strong>Supabase:</strong> almacena los nombres, colores y orden de categorías y el identificador de la cuenta de Google. Al desconectar Google, CalendarIA elimina estas preferencias y solicita la revocación del acceso.</li>
           <li><strong>Redis REST (Upstash, opcional):</strong> almacenamiento cifrado de sesiones y concesiones de Google, con expiración, y contadores temporales de límites de solicitudes. No almacena eventos ni contenido enviado a Gemini.</li>
           <li><strong>Sentry:</strong> monitoreo de errores, rendimiento y Session Replay muestreado con controles de privacidad para diagnosticar fallos de la aplicación.</li>
           <li><strong>Google Fonts:</strong> entrega de las fuentes utilizadas por la interfaz; al solicitar estos recursos, el navegador se comunica directamente con infraestructura de Google y pueden procesarse metadatos normales de conexión conforme a las políticas de Google.</li>
