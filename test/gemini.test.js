@@ -181,7 +181,8 @@ test('clasifica y sanitiza errores de autenticación de Gemini con mensaje expon
 
   assert.equal(error.statusCode, 424);
   assert.equal(error.code, 'AI_PROVIDER_AUTH_ERROR');
-  assert.match(error.message, /API key en Render/);
+  assert.match(error.message, /no está disponible temporalmente/);
+  assert.doesNotMatch(error.message, /API key|Render/);
   assert.equal(error.provider.httpStatus, 403);
   assert.equal(error.provider.status, 'PERMISSION_DENIED');
   assert.equal(error.provider.model, expectedGeminiModel);
