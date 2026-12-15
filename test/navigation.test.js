@@ -24,7 +24,7 @@ test('la app expone navegación responsiva y categorías en una vista independie
 });
 test('la app mantiene acceso a Google mientras vence el token y ofrece una salida de sesión caducada',()=>{
   const server=read('server.js');
-  const api=read('public/js/api.js');
+  const api=read('public/js/http-client.js');
   const nav=read('public/js/navigation.js');
   assert.match(server,/await ensureAccessToken\(session\)/);
   assert.match(server,/authExpired: true/);

@@ -37,8 +37,8 @@ test('invalid options fail before calendar writes', () => {
     assert.throws(()=>validateEvent({...basic,...extra}), {name:'ValidationError'});
   }
 });
-test('both manual submit paths use shared options and accept all-day', () => {
-  for(const path of ['public/js/app.js','public/js/event-categories-ui.js']){
+test('the unified manual submit path uses shared options and accepts all-day', () => {
+  for(const path of ['public/js/app.js']){
     const source=fs.readFileSync(path,'utf8');
     assert.ok(source.includes('...manualEventOptions()'));
     assert.match(source,/!\w+\.allDay &&/);

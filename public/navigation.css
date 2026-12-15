@@ -611,8 +611,7 @@ html[data-calendar-theme="light"] .event-edit-dialog { color-scheme:light; }
 @media (min-width: 901px) and (max-height: 720px) {
   body.is-categories-view > .app-shell > #eventCategoriesSection { padding: 18px 22px; }
   #eventCategoriesSection > .event-categories-editor { margin-top: 14px; }
-  #eventCategoriesSection .event-categories-toolbar,
-  #eventCategoriesSection .event-categories-actions { margin-top: 10px; }
+  #eventCategoriesSection .event-categories-toolbar { margin-top: 10px; }
 }
 /* In short windows the card itself scrolls so even long status messages and
    every control remain reachable. The page chrome stays outside the scroll. */

@@ -61,7 +61,7 @@
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/footer.css">
   <link rel="stylesheet" href="/dark-theme.css">
-  <link rel="stylesheet" href="/navigation.css?v=11">
+  <link rel="stylesheet" href="/navigation.css?v=12">
 </head>
 <body>
   <div class="ambient ambient-one" aria-hidden="true"></div>
@@ -130,14 +130,7 @@
 
               <fieldset class="field">
                 <legend>Categoría</legend>
-                <div id="categoryOptions" class="choice-grid choice-grid-categories">
-                  <label class="choice"><input type="radio" name="category" value="examen" checked><span>Examen</span></label>
-                  <label class="choice"><input type="radio" name="category" value="estudio"><span>Estudio</span></label>
-                  <label class="choice"><input type="radio" name="category" value="tarea"><span>Tarea</span></label>
-                  <label class="choice"><input type="radio" name="category" value="presentacion"><span>Presentación</span></label>
-                  <label class="choice"><input type="radio" name="category" value="social"><span>Social</span></label>
-                  <label class="choice"><input type="radio" name="category" value="otro"><span>Otro</span></label>
-                </div>
+                <div id="categoryOptions" class="choice-grid choice-grid-categories" aria-busy="true" aria-label="Cargando categorías"></div>
               </fieldset>
 
               <fieldset class="field">
@@ -275,14 +268,7 @@
               <div class="review-field">
                 <label class="review-field-label" for="reviewCategoryInput">Categoría</label>
                 <div class="review-control">
-                  <select id="reviewCategoryInput" class="review-select">
-                    <option value="examen">Examen</option>
-                    <option value="estudio">Estudio</option>
-                    <option value="tarea">Tarea</option>
-                    <option value="presentacion">Presentación</option>
-                    <option value="social">Social</option>
-                    <option value="otro">Otro</option>
-                  </select>
+                  <select id="reviewCategoryInput" class="review-select" disabled aria-busy="true"><option value="">Cargando categorías…</option></select>
                   <button class="review-edit-button" type="button" data-review-target="reviewCategoryInput" aria-label="Editar categoría" title="Editar categoría">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 4.2-1 10.6-10.6a2 2 0 0 0 0-2.8l-.4-.4a2 2 0 0 0-2.8 0L5 15.8 4 20Zm10.2-13.2 3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
                   </button>

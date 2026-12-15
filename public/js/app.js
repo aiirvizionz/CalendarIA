@@ -13,23 +13,8 @@ import { mountAdvancedReview, reviewAdvancedOptions } from './advanced-review.js
 import { manualEventOptions, bindManualEventOptions, resetManualEventOptions } from './manual-event-options.js';
 import { readImage, startAudioCapture } from './media.js';
 
-const CATEGORY_LABELS = Object.freeze({
-  examen: 'Examen',
-  estudio: 'Estudio',
-  social: 'Social',
-  presentacion: 'Presentación',
-  tarea: 'Tarea',
-  otro: 'Otro',
-});
-
-const GOOGLE_EVENT_COLORS = Object.freeze({
-  2: '#4fae8a',
-  4: '#c96862',
-  6: '#d98b3c',
-  8: '#8f949b',
-  9: '#426fc8',
-  11: '#b81f25',
-});
+import { GOOGLE_EVENT_ACCENT_HEX as GOOGLE_EVENT_COLORS } from './google-colors.mjs';
+import { errorMessage, showToast } from './ui-feedback.js';
 
 const REMINDER_LABELS = Object.freeze({
   10: '10 min',
@@ -99,18 +84,7 @@ function localDateValue(date = new Date()) {
   return `${values.year}-${values.month}-${values.day}`;
 }
 
-function showToast(message, type = 'info') {
-  const toast = document.createElement('div');
-  toast.className = `toast ${type === 'error' ? 'is-error' : type === 'success' ? 'is-success' : ''}`;
-  toast.textContent = message;
-  $('toastRegion').appendChild(toast);
-  window.setTimeout(() => toast.remove(), 5200);
-}
 
-function errorMessage(error) {
-  if (error?.requestId) return `${error.message} · ID ${error.requestId}`;
-  return error?.message || 'Ocurrió un error inesperado';
-}
 
 function setButtonBusy(button, busy, busyLabel) {
   if (!button.dataset.defaultLabel) button.dataset.defaultLabel = button.textContent;
@@ -487,7 +461,6 @@ async function saveEvent(event) {
 
   const result = await createGoogleEvent(event);
   if (result?.event?.id) mergeCalendarEvent(result.event);
-  else scheduleCalendarReconciliation();
 
   showToast(
     result?.duplicate
@@ -543,7 +516,8 @@ function validateClientEvent(event) {
   if (!event.title || event.title.length > 120) throw new Error('Escribe un título válido');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(event.date)) throw new Error('Selecciona una fecha válida');
   if (!event.allDay && !/^([01]\d|2[0-3]):[0-5]\d$/.test(event.time)) throw new Error('Selecciona una hora válida');
-  if (!CATEGORY_LABELS[event.category]) throw new Error('Selecciona una categoría válida');
+  const categories = document.querySelectorAll('#categoryOptions [data-event-type-choice="true"] input[name="category"]');
+  if (![...categories].some(input => input.value === event.category)) throw new Error('Selecciona una categoría válida');
   return event;
 }
 

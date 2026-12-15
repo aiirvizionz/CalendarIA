@@ -1,6 +1,6 @@
+import { request as sendRequest } from './http-client.js';
 import './category-loading-guard.js';
 import './event-categories-ui.js';
-import './event-categories-save.js';
 import './multi-event-ui.js';
 import './shared-footer.js';
 import './roadmap-client.js';
@@ -16,51 +16,8 @@ void import('./category-gestures-ui.js?v=4').catch((error) => {
 
 let csrfToken = '';
 
-function timeZone() {
-  return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-}
-
-async function readJson(response) {
-  const text = await response.text();
-  if (!text) return null;
-  try {
-    return JSON.parse(text);
-  } catch {
-    throw new Error(`El servidor devolvió una respuesta inválida (${response.status})`);
-  }
-}
-
-async function request(url, options = {}) {
-  const method = options.method || 'GET';
-  const headers = new Headers(options.headers || {});
-  headers.set('X-Time-Zone', timeZone());
-  if (options.body != null && !(options.body instanceof FormData)) {
-    headers.set('Content-Type', 'application/json');
-  }
-  if (!['GET', 'HEAD', 'OPTIONS'].includes(method.toUpperCase()) && csrfToken) {
-    headers.set('X-CSRF-Token', csrfToken);
-  }
-
-  const response = await fetch(url, {
-    ...options,
-    method,
-    headers,
-    credentials: 'same-origin',
-  });
-  const payload = await readJson(response);
-
-  if (!response.ok) {
-    if (response.status === 401 && ['GOOGLE_AUTH_EXPIRED', 'AUTH_REQUIRED'].includes(payload?.error?.code)) {
-      window.dispatchEvent(new CustomEvent('calendaria:session-expired'));
-    }
-    const error = new Error(payload?.error?.message || `La solicitud falló (${response.status})`);
-    error.code = payload?.error?.code || 'REQUEST_FAILED';
-    error.requestId = payload?.error?.requestId || '';
-    error.status = response.status;
-    throw error;
-  }
-
-  return payload;
+function request(url, options = {}) {
+  return sendRequest(url, options, csrfToken);
 }
 
 export async function loadSession() {

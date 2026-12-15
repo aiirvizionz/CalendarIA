@@ -226,17 +226,6 @@
   pointer-events: none !important;
 }
 
-.event-categories-toolbar {
-  margin-top: 12px;
-}
-
-.event-categories-toolbar-copy {
-  font-size: .76rem;
-}
-
-.event-categories-actions {
-  margin-top: 12px;
-}
 
 @media (max-width: 760px) {
   .event-categories-editor {

@@ -72,7 +72,7 @@ test('category text colors stay readable on light and warm dark-theme card surfa
       assert.ok((values[0]+.05)/(values[1]+.05)>=4.5,key+' on '+bg);
     }
   }
-  for(const selector of ['.event-categories-list-heading h3','.event-category-detail-title h3','.event-category-detail-field','.event-category-detail-preview h4']){
+  for(const selector of ['.event-categories-list-heading h3','.event-category-detail-heading']){
     assert.ok(css.includes(selector+' { color: var(--text);'),selector);
   }
 });

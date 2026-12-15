@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const ui = fs.readFileSync('public/js/event-categories-ui.js', 'utf8');
 const css = fs.readFileSync('public/event-categories.css', 'utf8');
 const gestures = fs.readFileSync('public/js/category-gestures-ui.js', 'utf8');
-const save = fs.readFileSync('public/js/event-categories-save.js', 'utf8');
+const palette = fs.readFileSync('public/js/google-colors.mjs', 'utf8');
 
 test('desktop master/detail has an independent responsive layout and preserves mobile gestures', () => {
   assert.ok(ui.includes("window.matchMedia('(min-width: 901px)')"));
@@ -16,14 +16,15 @@ test('desktop master/detail has an independent responsive layout and preserves m
   assert.ok(css.includes('.event-categories-desktop { display: none; }'));
 });
 
-test('desktop editor preserves the single canonical row save contract and the full supported color palette', () => {
+test('desktop editor updates a single category draft and uses the full supported color palette', () => {
   assert.ok(ui.includes("rowName.dispatchEvent(new Event('input', { bubbles: true }))"));
   assert.ok(ui.includes('category.googleColorId = color.id'));
   assert.ok(ui.includes('rowColorName.textContent = color.label'));
   assert.ok(ui.includes('for (const color of GOOGLE_EVENT_COLORS)'));
-  assert.equal((ui.match(/\{ id: \d+, label:/g) || []).length, 11);
-  assert.ok(save.includes("row.querySelector('.event-category-name')"));
-  assert.ok(save.includes("row.querySelector('.event-category-color-name')"));
+  assert.equal((palette.match(/\{ id: \d+, label:/g) || []).length, 11);
+  assert.ok(ui.includes('buildCategoryPayload(state.draft)'));
+  assert.doesNotMatch(ui, /window\.location\.reload/);
+  assert.match(ui, /event-categories-add[\s\S]*eventCategoriesAddButton[\s\S]*event-categories-actions[\s\S]*eventCategoriesSaveButton/);
   assert.ok(ui.includes("deleteButton.addEventListener('click', () => row.querySelector('.event-category-delete')?.click())"));
 });
 

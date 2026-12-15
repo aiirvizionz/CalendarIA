@@ -1,21 +1,10 @@
-import { manualEventOptions, resetManualEventOptions } from './manual-event-options.js';
-import { reviewAdvancedOptions } from './advanced-review.js';
-const BASE_CATEGORY_KEYS = new Set(['examen', 'estudio', 'social', 'presentacion', 'tarea', 'otro']);
-const GOOGLE_EVENT_COLORS = Object.freeze([
-  { id: 1, label: 'Lavanda', hex: '#a4bdfc' },
-  { id: 2, label: 'Menta', hex: '#7ae7bf' },
-  { id: 3, label: 'Uva', hex: '#dbadff' },
-  { id: 4, label: 'Flamenco', hex: '#ff887c' },
-  { id: 5, label: 'Girasol', hex: '#fbd75b' },
-  { id: 6, label: 'Mandarina', hex: '#ffb878' },
-  { id: 7, label: 'Turquesa', hex: '#46d6db' },
-  { id: 8, label: 'Grafito', hex: '#e1e1e1' },
-  { id: 9, label: 'Azul cobalto', hex: '#5484ed' },
-  { id: 10, label: 'Albahaca', hex: '#51b749' },
-  { id: 11, label: 'Tomate', hex: '#dc2127' },
-]);
+import { isValidKey, keyFromName } from './category-key.mjs';
+import { buildCategoryPayload, MAX_CATEGORIES } from './category-draft.mjs';
+import { GOOGLE_EVENT_COLORS } from './google-colors.mjs';
+import { request as sendRequest } from './http-client.js';
+import { errorMessage, showToast } from './ui-feedback.js';
+
 const ALLOWED_COLOR_IDS = new Set(GOOGLE_EVENT_COLORS.map((color) => color.id));
-const MAX_CATEGORIES = 12;
 
 let uiSequence = 0;
 
@@ -35,71 +24,15 @@ const state = {
 const $ = (id) => document.getElementById(id);
 const desktopMedia = window.matchMedia('(min-width: 901px)');
 
-function timeZone() {
-  return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-}
-
-async function readJson(response) {
-  const text = await response.text();
-  if (!text) return null;
-  try {
-    return JSON.parse(text);
-  } catch {
-    throw new Error(`El servidor devolvió una respuesta inválida (${response.status})`);
-  }
-}
-
-async function request(url, options = {}) {
-  const method = String(options.method || 'GET').toUpperCase();
-  const headers = new Headers(options.headers || {});
-  headers.set('X-Time-Zone', timeZone());
-  if (options.body != null && !(options.body instanceof FormData)) {
-    headers.set('Content-Type', 'application/json');
-  }
-  if (!['GET', 'HEAD', 'OPTIONS'].includes(method) && state.csrfToken) {
-    headers.set('X-CSRF-Token', state.csrfToken);
-  }
-
-  const response = await fetch(url, {
-    ...options,
-    method,
-    headers,
-    credentials: 'same-origin',
-  });
-  const payload = await readJson(response);
-  if (!response.ok) {
-    if (response.status === 401 && ['GOOGLE_AUTH_EXPIRED', 'AUTH_REQUIRED'].includes(payload?.error?.code)) {
-      window.dispatchEvent(new CustomEvent('calendaria:session-expired'));
-    }
-    const error = new Error(payload?.error?.message || `La solicitud falló (${response.status})`);
-    error.code = payload?.error?.code || 'REQUEST_FAILED';
-    error.requestId = payload?.error?.requestId || '';
-    error.status = response.status;
-    throw error;
-  }
-  return payload;
-}
-
-function errorMessage(error) {
-  if (error?.requestId) return `${error.message} · ID ${error.requestId}`;
-  return error?.message || 'Ocurrió un error inesperado';
-}
-
-function showToast(message, type = 'info') {
-  const region = $('toastRegion');
-  if (!region) return;
-  const toast = document.createElement('div');
-  toast.className = `toast ${type === 'error' ? 'is-error' : type === 'success' ? 'is-success' : ''}`;
-  toast.textContent = message;
-  region.appendChild(toast);
-  window.setTimeout(() => toast.remove(), 5200);
+function request(url, options = {}) {
+  return sendRequest(url, options, state.csrfToken);
 }
 
 function injectStyles() {
   if (document.querySelector('link[data-event-categories-styles]')) return;
   const link = document.createElement('link');
   link.rel = 'stylesheet';
-  link.href = '/event-categories.css?v=3';
+  link.href = '/event-categories.css?v=4';
   link.dataset.eventCategoriesStyles = 'true';
   document.head.appendChild(link);
 }
@@ -117,8 +50,7 @@ function createSection() {
     <div class="event-categories-heading">
       <div class="event-categories-heading-copy">
         <h2 id="eventCategoriesTitle">Categorías de eventos</h2>
-        <p class="event-categories-description">Personaliza tus categorías de eventos, eligiendo nombres y colores para las distintas partes de tu vida.</p>
-        <p class="event-categories-google-note">El color asignado a cada categoría se mostrará en los eventos que crees en Google Calendar.</p>
+        <p class="event-categories-description">Personaliza los nombres y colores de tus categorías en Google Calendar.</p>
       </div>
       <span id="eventCategoriesStatus" class="event-categories-status">Verificando…</span>
     </div>
@@ -146,13 +78,14 @@ function createSection() {
       <button id="eventCategoriesRetryButton" class="button button-secondary is-hidden" type="button"><svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 7v5h-5M4 17v-5h5M5.5 8a7 7 0 0 1 11.6-3L20 8M4 16l2.9 3A7 7 0 0 0 18.5 16"/></svg> Reintentar sincronización</button>
 
       <div class="event-categories-toolbar">
-        <span id="eventCategoriesToolbarCopy" class="event-categories-toolbar-copy"></span>
-        <button id="eventCategoriesAddButton" class="button button-secondary" type="button">+ Añadir categoría</button>
-      </div>
-
-      <div class="event-categories-actions">
-        <button id="eventCategoriesDiscardButton" class="button button-ghost" type="button">Descartar cambios</button>
-        <button id="eventCategoriesSaveButton" class="button button-primary" type="button">Guardar cambios</button>
+        <div class="event-categories-add">
+          <button id="eventCategoriesAddButton" class="button button-secondary" type="button">+ Añadir categoría</button>
+          <span id="eventCategoriesToolbarCopy" class="event-categories-toolbar-copy" aria-live="polite"></span>
+        </div>
+        <div class="event-categories-actions">
+          <button id="eventCategoriesDiscardButton" class="button button-ghost" type="button">Descartar cambios</button>
+          <button id="eventCategoriesSaveButton" class="button button-primary" type="button">Guardar cambios</button>
+        </div>
       </div>
     </div>`;
   shell.appendChild(section);
@@ -183,20 +116,6 @@ function integrationEnabled(name) {
 
 function colorById(id) {
   return GOOGLE_EVENT_COLORS.find((color) => color.id === Number(id)) || GOOGLE_EVENT_COLORS[7];
-}
-
-function keyFromName(value) {
-  return String(value || '')
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLocaleLowerCase('es-MX')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 80);
-}
-
-function isValidKey(value) {
-  return String(value || '').length <= 80 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(String(value || ''));
 }
 
 function nextUiId(item) {
@@ -320,7 +239,9 @@ function updateEditorActions() {
   discard.disabled = state.saving || !state.dirty;
   save.disabled = state.saving || !state.dirty;
   save.textContent = state.saving ? 'Guardando…' : 'Guardar cambios';
-  $('eventCategoriesToolbarCopy').textContent = `${state.draft.length}/${MAX_CATEGORIES} categorías · Los cambios se aplican a nuevos eventos.`;
+  $('eventCategoriesToolbarCopy').textContent = `${state.draft.length}/${MAX_CATEGORIES} categorías`;
+  const workspace = $('eventCategoriesWorkspace');
+  if (workspace) workspace.inert = state.saving;
 }
 
 function markDirty() {
@@ -450,31 +371,14 @@ function renderDesktopDetail() {
   }
 
   panel.innerHTML = `
-    <div class="event-category-detail-heading">
-      <span>Editar categoría</span>
-      <div class="event-category-detail-title"><i aria-hidden="true"></i><h3></h3></div>
-    </div>
-    <label class="event-category-detail-field" for="eventCategoryDesktopName">Nombre de la categoría</label>
-    <input id="eventCategoryDesktopName" type="text" maxlength="40" placeholder="Ej. Universidad">
-    <div class="event-category-detail-color-heading">
-      <h4>Color de la categoría</h4>
-      <p>Elige un color para identificar esta categoría en tu calendario.</p>
-    </div>
-    <div class="event-category-detail-color-layout">
-      <div class="event-category-detail-palette" role="group" aria-label="Colores de Google Calendar"></div>
-      <div class="event-category-detail-preview">
-        <h4>Vista previa</h4>
-        <p>Así se verá tu categoría en los eventos de CalendarIA.</p>
-        <div class="event-category-detail-pill"><i aria-hidden="true"></i><span></span></div>
-      </div>
-    </div>
+    <h3 class="event-category-detail-heading">Editar categoría</h3>
+    <input id="eventCategoryDesktopName" aria-label="Nombre de la categoría" type="text" maxlength="40" placeholder="Ej. Universidad">
+    <div class="event-category-detail-palette" role="group" aria-label="Colores de Google Calendar"></div>
     <div class="event-category-detail-footer">
       <span class="event-category-detail-color-label" aria-live="polite"></span>
       <button type="button" class="event-category-detail-delete">Eliminar categoría</button>
     </div>`;
   const input = panel.querySelector('#eventCategoryDesktopName');
-  const title = panel.querySelector('.event-category-detail-title h3');
-  const preview = panel.querySelector('.event-category-detail-pill span');
   const palette = panel.querySelector('.event-category-detail-palette');
   const colorLabel = panel.querySelector('.event-category-detail-color-label');
   const deleteButton = panel.querySelector('.event-category-detail-delete');
@@ -483,14 +387,11 @@ function renderDesktopDetail() {
 
   const syncName = () => {
     const label = category.name.trim() || 'Sin nombre';
-    title.textContent = label;
-    preview.textContent = label;
     rowLabel.textContent = label;
     row.querySelector('.event-category-drag-handle')?.setAttribute('aria-label', 'Reordenar ' + label);
   };
   const syncColor = () => {
     const color = colorById(category.googleColorId);
-    panel.style.setProperty('--detail-color', color.hex);
     rowDot.style.backgroundColor = color.hex;
     rowColor.style.setProperty('--category-color', color.hex);
     rowColorName.textContent = color.label;
@@ -729,69 +630,50 @@ function addDraftCategory() {
   last?.select?.();
 }
 
-function validateDraft() {
-  if (state.draft.length < 1 || state.draft.length > MAX_CATEGORIES) {
-    throw new Error(`Debes tener entre 1 y ${MAX_CATEGORIES} categorías`);
-  }
-
-  const names = new Set();
-  const keys = new Set();
-  return state.draft.map((category, index) => {
-    const name = String(category.name || '').replace(/\s+/g, ' ').trim();
-    const normalizedName = keyFromName(name);
-    const existingKey = String(category.key || '').trim();
-    const key = existingKey || normalizedName;
-    const googleColorId = Number(category.googleColorId);
-
-    if (!name || name.length > 40 || !normalizedName) throw new Error('Cada categoría necesita un nombre válido de hasta 40 caracteres');
-    if (names.has(normalizedName)) throw new Error('No puedes tener dos categorías con el mismo nombre');
-    if (!isValidKey(key) || keys.has(key)) throw new Error('No se pudo generar una clave única para una de las categorías');
-    if (!ALLOWED_COLOR_IDS.has(googleColorId)) throw new Error('Selecciona un color válido');
-    names.add(normalizedName);
-    keys.add(key);
-
-    return {
-      name,
-      key: existingKey,
-      googleColorId,
-      position: index,
-    };
-  });
-}
-
 async function savePreferences() {
+  if (!state.loaded || !state.dirty || state.saving) return;
   let categories;
   try {
-    categories = validateDraft();
+    categories = buildCategoryPayload(state.draft);
   } catch (error) {
     setEditorError(errorMessage(error));
     return;
   }
 
+  const originalAccount = state.session.user?.email;
+  const originalToken = state.csrfToken;
   state.saving = true;
   setEditorError('');
   setStatus('Guardando…');
   updateEditorActions();
-
   try {
+    const session = await request('/api/session');
+    if (!session?.authenticated || !session.csrfToken ||
+        session.user?.email !== originalAccount || session.csrfToken !== originalToken ||
+        !state.loaded || state.csrfToken !== originalToken) {
+      throw new Error('Tu sesión cambió. Vuelve a conectar Google antes de guardar.');
+    }
     const result = await request('/api/preferences/event-types', {
       method: 'PUT',
       body: JSON.stringify({ eventTypes: categories }),
     });
+    if (!state.loaded || state.csrfToken !== originalToken) return;
     const saved = normalizeCategories(result?.eventTypes);
     if (!saved.length) throw new Error('No se pudieron recuperar las categorías guardadas');
     state.categories = saved;
     state.draft = cloneCategories(saved);
     state.dirty = false;
     renderCategoryControls();
-    renderEditor();
     showToast('Categorías guardadas', 'success');
   } catch (error) {
-    setEditorError(errorMessage(error));
-    setStatus('No se pudo guardar');
+    if (state.loaded && state.csrfToken === originalToken) {
+      setEditorError(errorMessage(error));
+      setStatus('No se pudo guardar');
+    }
   } finally {
     state.saving = false;
-    updateEditorActions();
+    if (state.loaded && !state.dirty) renderEditor();
+    else updateEditorActions();
   }
 }
 
@@ -851,112 +733,6 @@ async function syncSession({ reloadPreferences = true } = {}) {
   if (reloadPreferences) await loadCategories();
 }
 
-function selectedReminders(group) {
-  return [...document.querySelectorAll(`[data-reminder-group="${group}"] input:checked`)]
-    .map((input) => Number(input.value))
-    .filter(Number.isInteger)
-    .filter((value, index, values) => values.indexOf(value) === index)
-    .sort((a, b) => a - b);
-}
-
-function categoryExists(key) {
-  return state.categories.some((category) => category.key === key);
-}
-
-function validateEventInput(input) {
-  if (!input.title || input.title.length > 120) throw new Error('Escribe un título válido');
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) throw new Error('Selecciona una fecha válida');
-  if (!input.allDay && !/^([01]\d|2[0-3]):[0-5]\d$/.test(input.time)) throw new Error('Selecciona una hora válida');
-  if (!input.category || !categoryExists(input.category)) throw new Error('Selecciona una categoría válida');
-  return input;
-}
-
-function setBusy(button, busy, label) {
-  if (!button) return;
-  if (!button.dataset.eventCategoriesDefaultLabel) button.dataset.eventCategoriesDefaultLabel = button.textContent;
-  button.disabled = busy;
-  button.textContent = busy ? label : button.dataset.eventCategoriesDefaultLabel;
-}
-
-function scheduleAgendaRefresh() {
-  window.setTimeout(() => {
-    const button = $('refreshEventsButton');
-    if (button && !button.disabled) button.click();
-  }, 350);
-}
-
-async function saveCustomEvent(input, button, busyLabel) {
-  setBusy(button, true, busyLabel);
-  try {
-    const result = await request('/api/calendar/events', {
-      method: 'POST',
-      body: JSON.stringify({...validateEventInput(input),calendarId:'primary'}),
-    });
-    showToast(
-      result?.duplicate
-        ? 'Ese evento ya existía en Google Calendar; no se creó una copia.'
-        : 'Evento guardado en Google Calendar',
-      'success',
-    );
-    scheduleAgendaRefresh();
-    return true;
-  } catch (error) {
-    showToast(errorMessage(error), 'error');
-    return false;
-  } finally {
-    setBusy(button, false, '');
-  }
-}
-
-async function handleManualSubmit(event) {
-  if (!state.loaded || !state.session.authenticated) return;
-  const category = document.querySelector('#categoryOptions input:checked')?.value || '';
-  if (!category || BASE_CATEGORY_KEYS.has(category)) return;
-
-  event.preventDefault();
-  event.stopImmediatePropagation();
-  const saved = await saveCustomEvent({
-    title: $('manualTitle')?.value.trim() || '',
-    date: $('manualDate')?.value || '',
-    time: $('manualTime')?.value || '',
-    category,
-    reminders: selectedReminders('manual'),
-    ...manualEventOptions(),
-  }, $('manualSubmitButton'), 'Guardando…');
-  if (saved && $('manualTitle')) {
-    $('manualTitle').value = '';
-    resetManualEventOptions();
-  }
-}
-
-async function handleReviewConfirm(event) {
-  if (!state.loaded || !state.session.authenticated) return;
-  const category = $('reviewCategoryInput')?.value || '';
-  if (!category || BASE_CATEGORY_KEYS.has(category)) return;
-
-  event.preventDefault();
-  event.stopImmediatePropagation();
-  let advanced;
-  try { advanced = reviewAdvancedOptions(); } catch (error) { showToast(error.message, 'error'); return; }
-  const saved = await saveCustomEvent({
-    title: $('reviewTitleInput')?.value.trim() || '',
-    date: $('reviewDateInput')?.value || '',
-    time: $('reviewTimeInput')?.value || '',
-    category,
-    reminders: selectedReminders('review'),
-    ...advanced,
-  }, $('confirmReviewButton'), 'Guardando…');
-
-  if (!saved) return;
-  if ($('aiText')) $('aiText').value = '';
-  if ($('aiCharacterCount')) $('aiCharacterCount').textContent = '0/3000';
-  if ($('removeImageButton') && !$('removeImageButton').classList.contains('is-hidden')) {
-    $('removeImageButton').click();
-  }
-  $('reviewCategoryInput').selectedIndex = -1;
-  document.querySelector('.tab.is-active')?.click();
-}
-
 function bindEvents() {
   $('eventCategoriesAddButton')?.addEventListener('click', addDraftCategory);
   $('eventCategoriesDiscardButton')?.addEventListener('click', discardChanges);
@@ -974,8 +750,6 @@ function bindEvents() {
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') closeColorPicker();
   });
-  $('manualForm')?.addEventListener('submit', handleManualSubmit, true);
-  $('confirmReviewButton')?.addEventListener('click', handleReviewConfirm, true);
   $('authButton')?.addEventListener('click', () => {
     window.setTimeout(() => syncSession({ reloadPreferences: true }), 900);
   });

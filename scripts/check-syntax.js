@@ -5,7 +5,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
-const INCLUDED_DIRS = ['public/js', 'src', 'scripts', 'test'];
+const INCLUDED_DIRS = ['public/js', 'src', 'scripts', 'test', 'supabase/functions'];
 const ROOT_FILES = ['instrument.js', 'server.js', 'public/service-worker.js'];
 
 function collectJavaScript(directory) {
@@ -14,7 +14,7 @@ function collectJavaScript(directory) {
   return fs.readdirSync(absolute, { withFileTypes: true }).flatMap((entry) => {
     const relative = path.join(directory, entry.name);
     if (entry.isDirectory()) return collectJavaScript(relative);
-    return entry.isFile() && entry.name.endsWith('.js') ? [relative] : [];
+    return entry.isFile() && /\.(?:js|mjs)$/.test(entry.name) ? [relative] : [];
   });
 }
 

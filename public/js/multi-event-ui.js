@@ -1,19 +1,8 @@
 import { mountAdvancedReview } from './advanced-review.js';
 import { readImage } from './media.js';
 
-const GOOGLE_EVENT_COLORS = Object.freeze({
-  1: '#a4bdfc',
-  2: '#7ae7bf',
-  3: '#dbadff',
-  4: '#ff887c',
-  5: '#fbd75b',
-  6: '#ffb878',
-  7: '#46d6db',
-  8: '#e1e1e1',
-  9: '#5484ed',
-  10: '#51b749',
-  11: '#dc2127',
-});
+import { GOOGLE_COLOR_HEX as GOOGLE_EVENT_COLORS } from './google-colors.mjs';
+import { errorMessage, showToast } from './ui-feedback.js';
 
 const state = {
   mode: 'single',
@@ -35,20 +24,7 @@ async function createWithApi(event) {
   return createGoogleEvent(event);
 }
 
-function showToast(message, type = 'info') {
-  const region = $('toastRegion');
-  if (!region) return;
-  const toast = document.createElement('div');
-  toast.className = `toast ${type === 'error' ? 'is-error' : type === 'success' ? 'is-success' : ''}`;
-  toast.textContent = message;
-  region.appendChild(toast);
-  window.setTimeout(() => toast.remove(), 5200);
-}
 
-function errorMessage(error) {
-  if (error?.requestId) return `${error.message} · ID ${error.requestId}`;
-  return error?.message || 'Ocurrió un error inesperado';
-}
 
 function injectStyles() {
   if (document.querySelector('link[data-multi-event-styles]')) return;

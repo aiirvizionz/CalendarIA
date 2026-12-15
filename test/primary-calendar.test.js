@@ -5,10 +5,11 @@ const fs = require('node:fs');
 const read = path => fs.readFileSync(path, 'utf8');
 test('all creation flows target only the primary Google calendar', () => {
   assert.doesNotMatch(read('public/index.html'), /calendarDestinationField|id="calendarDestination"/);
-  for (const path of ['public/js/api.js','public/js/event-categories-ui.js','public/js/multi-event-ui.js']) {
+  for (const path of ['public/js/api.js','public/js/multi-event-ui.js']) {
     assert.match(read(path), /calendarId:\s*'primary'/);
     assert.doesNotMatch(read(path), /calendarDestination/);
   }
+  assert.doesNotMatch(read('public/js/event-categories-ui.js'), /\/api\/calendar\/events/);
   const server = read('server.js');
   assert.match(server, /const calendarId = 'primary';/);
   assert.match(server, /req\.body\.calendarId != null && req\.body\.calendarId !== calendarId/);

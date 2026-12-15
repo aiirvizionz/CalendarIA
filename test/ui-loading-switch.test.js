@@ -13,7 +13,9 @@ test('elimina las categorías placeholder y espera las preferencias persistidas'
   const footer = read('public/footer.css');
 
   assert.match(guard, /\[data-event-type-choice="true"\]/);
-  assert.match(guard, /container\.replaceChildren\(\)/);
+  const html = read('public/index.html');
+  assert.doesNotMatch(html, /name="category" value=/);
+  assert.match(html, /id="reviewCategoryInput"[^>]*disabled/);
   assert.match(guard, /manualSubmit\.disabled = !ready/);
   assert.match(footer, /#categoryOptions:not\(:has\(\[data-event-type-choice="true"\]\)\)/);
   assert.match(footer, /category-options-shimmer/);
