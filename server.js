@@ -585,6 +585,7 @@ app.use(async (error, req, res, next) => {
     || 'INTERNAL_ERROR';
   const safeMessage = code === 'GOOGLE_REFRESH_UNAVAILABLE'
     ? 'Google no pudo renovar la conexión temporalmente. Espera un momento y vuelve a intentarlo.'
+    : code === 'SUPABASE_EVENT_TYPES_UNAVAILABLE' ? 'La sincronización de categorías no está disponible temporalmente. Tus categorías guardadas no se han eliminado. Reintenta en un momento.'
     : code === 'REDIS_UNAVAILABLE' ? 'El servicio compartido no está disponible temporalmente. Intenta de nuevo.'
     : statusCode < 500
       ? (error.type === 'entity.parse.failed' ? 'El cuerpo JSON de la solicitud es inválido' : error.message)

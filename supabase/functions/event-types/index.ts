@@ -1,3 +1,6 @@
+import postgres from 'npm:postgres@3.4.8';
+import { createCategoryStore, isTransient } from './category-store.mjs';
+
 const GOOGLE_USERINFO_URL = 'https://openidconnect.googleapis.com/v1/userinfo';
 const DEFAULT_EVENT_TYPES = Object.freeze([
   { name: 'Examen', name_key: 'examen', google_color_id: 11, position: 0 },
@@ -18,46 +21,35 @@ function json(body: unknown, status = 200) {
   });
 }
 
-function readSecretKey() {
-  const raw = Deno.env.get('SUPABASE_SECRET_KEYS');
-  if (raw) {
-    try {
-      const keys = JSON.parse(raw);
-      if (keys?.default) return String(keys.default);
-    } catch {
-      // Fall back to the legacy key below.
-    }
-  }
-  return String(Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '');
+// Built-in Supabase database URL, not the failing HTTPS Data API.
+const dbUrl = Deno.env.get('SUPABASE_DB_URL');
+const pool = dbUrl ? postgres(dbUrl, {
+  ssl: { rejectUnauthorized: true },
+  prepare: false, max: 1, connect_timeout: 4, idle_timeout: 20,
+  max_lifetime: 300,
+}) : null;
+const store = pool ? createCategoryStore(pool, DEFAULT_EVENT_TYPES) : null;
+
+function database() {
+  if (!store) throw Object.assign(new Error('Database unavailable'), { code: 'DB_CONFIGURATION' });
+  return store;
 }
 
-function adminHeaders(extra: Record<string, string> = {}) {
-  const key = readSecretKey();
-  if (!key) throw new Error('SUPABASE_ADMIN_KEY_MISSING');
-  const headers: Record<string, string> = {
-    apikey: key,
-    'Content-Type': 'application/json',
-    ...extra,
-  };
-  if (!key.startsWith('sb_secret_')) headers.Authorization = `Bearer ${key}`;
-  return headers;
-}
-
-async function rest(path: string, init: RequestInit = {}) {
-  const baseUrl = String(Deno.env.get('SUPABASE_URL') || '').replace(/\/+$/, '');
-  if (!baseUrl) throw new Error('SUPABASE_URL_MISSING');
-  const response = await fetch(`${baseUrl}/rest/v1/${path}`, {
-    ...init,
-    headers: adminHeaders(init.headers as Record<string, string> | undefined),
-  });
-  const raw = await response.text();
-  let payload: unknown = null;
-  try { payload = raw ? JSON.parse(raw) : null; } catch { payload = raw; }
-  if (!response.ok) {
-    console.error(JSON.stringify({ event: 'event_types_db_error', status: response.status }));
-    throw new Error(`SUPABASE_REST_${response.status}`);
+let probeUntil = 0;
+let probeResult = false;
+let probeInFlight: Promise<boolean> | null = null;
+async function health() {
+  if (Date.now() >= probeUntil) {
+    if (!probeInFlight) probeInFlight = (async () => {
+      try { await database().probe(); probeResult = true; }
+      catch { probeResult = false; }
+      finally { probeUntil = Date.now() + 15000; }
+      console.info(JSON.stringify({ event: 'event_types_db_probe', ok: probeResult }));
+      return probeResult;
+    })().finally(() => { probeInFlight = null; });
+    await probeInFlight;
   }
-  return payload;
+  return json({ ok: probeResult }, probeResult ? 200 : 503);
 }
 
 async function googleIdentity(req: Request) {
@@ -67,8 +59,10 @@ async function googleIdentity(req: Request) {
 
   const response = await fetch(GOOGLE_USERINFO_URL, {
     headers: { Authorization: `Bearer ${match[1]}` },
+    signal: AbortSignal.timeout(5000), redirect: 'error',
   });
-  if (!response.ok) return null;
+  if (response.status === 401 || response.status === 403) return null;
+  if (!response.ok) throw Object.assign(new Error('Google identity unavailable'), { code: 'IDENTITY_UNAVAILABLE' });
   const profile = await response.json();
   const sub = typeof profile?.sub === 'string' ? profile.sub.trim() : '';
   if (!sub || sub.length > 255) return null;
@@ -120,69 +114,22 @@ function validateReplacement(value: unknown) {
   });
 }
 
-async function ensureDefaults(googleSub: string) {
-  const encodedSub = encodeURIComponent(googleSub);
-  await rest('user_event_preferences?on_conflict=google_sub', {
-    method: 'POST',
-    headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
-    body: JSON.stringify({ google_sub: googleSub }),
-  });
-
-  const current = await rest(`event_types?google_sub=eq.${encodedSub}&select=id&limit=1`) as unknown[];
-  if (Array.isArray(current) && current.length) return;
-
-  const rows = DEFAULT_EVENT_TYPES.map((entry) => ({ google_sub: googleSub, ...entry }));
-  await rest('event_types?on_conflict=google_sub,name_key', {
-    method: 'POST',
-    headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
-    body: JSON.stringify(rows),
-  });
-}
-
-async function listEventTypes(googleSub: string) {
-  await ensureDefaults(googleSub);
-  const encodedSub = encodeURIComponent(googleSub);
-  const rows = await rest(`event_types?google_sub=eq.${encodedSub}&select=id,name,name_key,google_color_id,position&order=position.asc,created_at.asc`) as Array<Record<string, unknown>>;
-  return (Array.isArray(rows) ? rows : []).map((row) => ({
-    id: String(row.id || ''),
-    name: String(row.name || ''),
-    key: String(row.name_key || ''),
-    googleColorId: Number(row.google_color_id),
-    position: Number(row.position),
-  }));
-}
-
-async function replaceEventTypes(googleSub: string, eventTypes: unknown) {
-  const rows = validateReplacement(eventTypes);
-  const encodedSub = encodeURIComponent(googleSub);
-  await rest(`event_types?google_sub=eq.${encodedSub}`, { method: 'DELETE' });
-  await rest('user_event_preferences?on_conflict=google_sub', {
-    method: 'POST',
-    headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
-    body: JSON.stringify({ google_sub: googleSub }),
-  });
-  await rest('event_types', {
-    method: 'POST',
-    headers: { Prefer: 'return=minimal' },
-    body: JSON.stringify(rows.map((entry) => ({ google_sub: googleSub, ...entry }))),
-  });
-  return listEventTypes(googleSub);
-}
-
 Deno.serve(async (req: Request) => {
   try {
+    // Public probe reports only availability, never account data.
+    if (req.method === 'GET' && new URL(req.url).pathname.endsWith('/event-types/health')) return await health();
     const identity = await googleIdentity(req);
     if (!identity) return json({ error: { code: 'GOOGLE_AUTH_REQUIRED', message: 'Valid Google access token required' } }, 401);
 
     if (req.method === 'GET') {
-      return json({ eventTypes: await listEventTypes(identity.sub) });
+      return json({ eventTypes: await database().list(identity.sub) });
     }
 
     if (req.method === 'PUT') {
       let body: Record<string, unknown>;
       try { body = await req.json(); } catch { return json({ error: { code: 'INVALID_JSON', message: 'Invalid JSON body' } }, 400); }
       try {
-        const eventTypes = await replaceEventTypes(identity.sub, body?.eventTypes);
+        const eventTypes = await database().replace(identity.sub, validateReplacement(body?.eventTypes));
         return json({ eventTypes });
       } catch (error) {
         if (String(error?.message || '').startsWith('INVALID_')) {
@@ -193,14 +140,19 @@ Deno.serve(async (req: Request) => {
     }
 
     if (req.method === 'DELETE') {
-      const encodedSub = encodeURIComponent(identity.sub);
-      await rest(`user_event_preferences?google_sub=eq.${encodedSub}`, { method: 'DELETE' });
+      await database().remove(identity.sub);
       return new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
     }
 
     return json({ error: { code: 'METHOD_NOT_ALLOWED', message: 'Method not allowed' } }, 405);
   } catch (error) {
-    console.error(JSON.stringify({ event: 'event_types_function_error', message: String(error?.message || error) }));
-    return json({ error: { code: 'INTERNAL_ERROR', message: 'Unexpected error' } }, 500);
+    // Do not disclose connection strings, tokens, queries or account identifiers.
+    const code = String(error?.code || '');
+    const transient = isTransient(error) || ['DB_CONFIGURATION','IDENTITY_UNAVAILABLE'].includes(code)
+      || ['AbortError','TimeoutError','TypeError'].includes(String(error?.name || ''));
+    const safeCode = /^[A-Z0-9_]{1,40}$/.test(code) ? code : 'UNKNOWN';
+    console.error(JSON.stringify({ event: 'event_types_function_error', code: safeCode, transient }));
+    return json({ error: { code: transient ? 'EVENT_TYPES_UNAVAILABLE' : 'INTERNAL_ERROR',
+      message: transient ? 'Temporarily unavailable' : 'Unexpected error' } }, transient ? 503 : 500);
   }
 });

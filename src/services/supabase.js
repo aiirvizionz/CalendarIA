@@ -54,8 +54,8 @@ async function requestEventTypes(accessToken, { method = 'GET', eventTypes } = {
 
   if (!response.ok) {
     const error = new Error('No se pudieron obtener las preferencias de tipos de evento');
-    error.statusCode = response.status === 401 ? 401 : 502;
-    error.code = response.status === 401 ? 'SUPABASE_GOOGLE_AUTH_REQUIRED' : 'SUPABASE_EVENT_TYPES_ERROR';
+    error.statusCode = response.status === 401 ? 401 : response.status === 503 || response.status === 526 ? 503 : 502;
+    error.code = response.status === 401 ? 'SUPABASE_GOOGLE_AUTH_REQUIRED' : error.statusCode === 503 ? 'SUPABASE_EVENT_TYPES_UNAVAILABLE' : 'SUPABASE_EVENT_TYPES_ERROR';
     throw error;
   }
 

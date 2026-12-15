@@ -444,3 +444,11 @@ Proyecto enfocado en integración de IA multimodal, desarrollo web, APIs de Goog
 **CalendarIA · La IA propone. Tú decides qué entra a tu calendario.**
 
 </div>
+
+### Resiliencia de categorías (2026-12-15)
+
+La Edge Function `event-types` usa la conexión PostgreSQL de Supabase (`SUPABASE_DB_URL`) con TLS verificado, un pool de una conexión y el rol local `service_role` dentro de cada transacción. Evita la ruta Data API / REST que presentó HTTP 526; no modifica certificados ni desactiva su validación. Se conserva la verificación del token de Google contra UserInfo, y todas las consultas están parametrizadas y acotadas al sujeto autenticado. Las políticas RLS y el bloqueo del acceso directo no cambian.
+
+GET inicializa valores predeterminados en una transacción solo cuando no hay categorías; PUT actualiza por clave, preserva IDs existentes y elimina únicamente las claves retiradas de la selección en una sola transacción. Una falla revierte todos los cambios. Un bloqueo transaccional por cuenta serializa GET/PUT/DELETE. Se reintenta una sola vez GET ante fallos transitorios; no se repiten escrituras de resultado incierto. No se crean datos falsos ni se guarda una lista vacía como respaldo.
+
+Despliegue: `supabase functions deploy event-types --project-ref synuwdoinjjcihyzfvon`. El endpoint GET `/functions/v1/event-types/health` responde solo `{"ok":true|false}` (200/503), con comprobación de lectura y caché por instancia de 15 s; no revela datos de usuarios. El acceso normal sigue exigiendo un token de Google. No requiere migraciones ni secretos nuevos. Comprobar las categorías autenticadas y los logs después del despliegue.
