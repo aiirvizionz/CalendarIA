@@ -3,59 +3,43 @@ const crypto=require('crypto');
 const config=require('../config');
 const {distributedWindow}=require('./redis-rest');
 
-function createRateLimiter({ windowMs, max, keyFn, code = 'RATE_LIMITED' }) {
-  const buckets = new Map();
-
-  const cleanup = setInterval(() => {
-    const now = Date.now();
-    for (const [key, bucket] of buckets.entries()) {
-      if (bucket.resetAt <= now) buckets.delete(key);
-    }
-  }, Math.min(windowMs, 60_000));
+function createRateLimiter({windowMs,max,keyFn,code='RATE_LIMITED',distributed=config.features.distributedRateLimit,sharedWindow=distributedWindow,now=Date.now}) {
+  const buckets=new Map(), overflowKey=Symbol('overflow');
+  const cleanup=setInterval(()=>{
+    const time=now();
+    for(const [key,bucket] of buckets)if(bucket.resetAt<=time)buckets.delete(key);
+  },Math.min(windowMs,60000));
   cleanup.unref();
-
-  return async function rateLimit(req, res, next) {
-    const key = String(keyFn(req) || 'anonymous');
-    const now = Date.now();
-    if(config.features.distributedRateLimit){
+  function headers(res,count,resetAt){
+    res.setHeader('RateLimit-Limit',String(max));
+    res.setHeader('RateLimit-Remaining',String(Math.max(0,max-count)));
+    res.setHeader('RateLimit-Reset',String(Math.ceil(resetAt/1000)));
+  }
+  function reject(res,resetAt){
+    res.setHeader('Retry-After',String(Math.max(1,Math.ceil((resetAt-now())/1000))));
+    return res.status(429).json({error:{code,message:'Has realizado demasiadas solicitudes. Intenta nuevamente más tarde.'}});
+  }
+  return async function rateLimit(req,res,next){
+    const digest=crypto.createHmac('sha256',config.sessionKey).update(String(keyFn(req)||'anonymous')).digest('hex');
+    const time=now();
+    const key=buckets.has(digest)||buckets.size<20000?digest:overflowKey;
+    let bucket=buckets.get(key);
+    if(!bucket||bucket.resetAt<=time){bucket={count:0,resetAt:time+windowMs};buckets.set(key,bucket);}
+    // Shadow every request: changing storage never resets the local quota.
+    bucket.count++;
+    headers(res,bucket.count,bucket.resetAt);
+    if(bucket.count>max)return reject(res,bucket.resetAt);
+    if(distributed){
       try{
-        const digest=crypto.createHmac('sha256',config.sessionKey).update(key).digest('hex');
-        const result=await distributedWindow('calendaria:v1:rate:'+code+':'+windowMs+':'+digest,windowMs);
-        const retry=Math.max(1,Math.ceil(result.remainingMs/1000));
-        res.setHeader('RateLimit-Limit',String(max));
-        res.setHeader('RateLimit-Remaining',String(Math.max(0,max-result.count)));
-        res.setHeader('RateLimit-Reset',String(Math.ceil((Date.now()+result.remainingMs)/1000)));
-        if(result.count>max){res.setHeader('Retry-After',String(retry));return res.status(429).json({error:{code,message:'Has realizado demasiadas solicitudes. Intenta nuevamente más tarde.'}});}
-        return next();
-      }catch(error){return next(error);}
+        const result=await sharedWindow('calendaria:v1:rate:'+code+':'+windowMs+':'+digest,windowMs);
+        const resetAt=now()+result.remainingMs;
+        headers(res,Math.max(bucket.count,result.count),Math.max(bucket.resetAt,resetAt));
+        if(result.count>max)return reject(res,resetAt);
+      }catch(error){
+        if(error.code!=='REDIS_UNAVAILABLE')return next(error);
+      }
     }
-    let bucket = buckets.get(key);
-
-    if (!bucket || bucket.resetAt <= now) {
-      bucket = { count: 0, resetAt: now + windowMs };
-      buckets.set(key, bucket);
-    }
-
-    bucket.count += 1;
-    const remaining = Math.max(0, max - bucket.count);
-    const retryAfter = Math.max(1, Math.ceil((bucket.resetAt - now) / 1000));
-
-    res.setHeader('RateLimit-Limit', String(max));
-    res.setHeader('RateLimit-Remaining', String(remaining));
-    res.setHeader('RateLimit-Reset', String(Math.ceil(bucket.resetAt / 1000)));
-
-    if (bucket.count > max) {
-      res.setHeader('Retry-After', String(retryAfter));
-      return res.status(429).json({
-        error: {
-          code,
-          message: 'Has realizado demasiadas solicitudes. Intenta nuevamente más tarde.',
-        },
-      });
-    }
-
     return next();
   };
 }
-
-module.exports = { createRateLimiter };
+module.exports={createRateLimiter};

@@ -245,3 +245,20 @@ test('acepta GOOGLE_API_KEY como alias oficial de Gemini', () => {
     });
   });
 });
+
+test('Redis caído no bloquea health ni páginas públicas ni una sesión anónima', async t=>{
+  const port=41000+Math.floor(Math.random()*10000), origin='http://127.0.0.1:'+port;
+  const state=startServer({...process.env,NODE_ENV:'test',PORT:String(port),APP_BASE_URL:origin,ENABLE_REDIS_SESSIONS:'true',ENABLE_DISTRIBUTED_RATE_LIMIT:'true',UPSTASH_REDIS_REST_URL:'http://invalid.example',UPSTASH_REDIS_REST_TOKEN:'test-only'});
+  t.after(()=>state.child.kill('SIGTERM'));
+  await waitForServer(state);
+  const first=await fetch(origin+'/health');
+  assert.equal(first.status,200);
+  assert.equal((await first.json()).redis,'unknown');
+  assert.equal((await fetch(origin)).status,200);
+  const anonymous=await fetch(origin+'/api/session');
+  assert.equal(anonymous.status,200);
+  assert.equal((await anonymous.json()).authenticated,false);
+  const health=await fetch(origin+'/health');
+  assert.equal(health.status,200);
+  assert.equal((await health.json()).redis,'unavailable');
+});

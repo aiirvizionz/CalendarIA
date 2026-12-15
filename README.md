@@ -410,7 +410,7 @@ npm run ci
 | ENABLE_DISTRIBUTED_RATE_LIMIT | false | true con URL/token de Redis REST. |
 | UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN | no configuradas | Configurar como secretos de Render. No incluir en el repositorio. |
 
-Redis almacena sesión y concesión cifradas, con TTL de 30/180 días; no almacena eventos. El modo predeterminado no cambia OAuth ni sesiones. No habilitar modos opcionales hasta realizar pruebas de integración y revisar las políticas públicas de proveedores. No se ha validado la instalación PWA en todos los navegadores ni el registro real de canales.
+Redis almacena sesión y concesión cifradas, con TTL de 30/180 días; no almacena eventos. /health es independiente e informa el último estado observado de Redis (unknown, available, unavailable). El limitador conserva contadores locales por instancia y reintenta bajo demanda tras 15 segundos, sin repetir mutaciones. Las referencias remotas existentes fallan de forma segura con 503 durante la caída. Un nuevo inicio de sesión puede crear registros cifrados en memoria, con referencias opacas, revocación local, expiración máxima de una hora y límite de 2000 registros. Se pierden al reiniciar o cambiar de instancia. Al recuperar Redis, las nuevas autenticaciones vuelven a usarlo; el respaldo no comparte sesiones ni cuotas entre instancias. El modo predeterminado no cambia OAuth ni sesiones. No habilitar modos opcionales hasta realizar pruebas de integración y revisar las políticas públicas de proveedores. No se ha validado la instalación PWA en todos los navegadores ni el registro real de canales.
 
 ---
 

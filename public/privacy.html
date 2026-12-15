@@ -48,7 +48,7 @@
         <p class="eyebrow">Privacidad y datos</p>
         <h1>Política de privacidad</h1>
         <p class="lead">Esta política explica cómo CalendarIA accede, utiliza, almacena y comparte información cuando utilizas la aplicación, conectas tu cuenta de Google o empleas las funciones de inteligencia artificial.</p>
-        <p class="updated">Última actualización: 5 de diciembre de 2026</p>
+        <p class="updated">Última actualización: 15 de diciembre de 2026</p>
       </header>
 
       <section>
@@ -144,7 +144,7 @@
         <p>La cookie de sesión tiene una duración máxima configurada de <strong>30 días</strong>. El JavaScript de la página no puede leerla porque utiliza <code>HttpOnly</code>. En producción también utiliza <code>Secure</code> y <code>SameSite=Lax</code>.</p>
 
         <h3>Concesión persistente de Google</h3>
-        <p>CalendarIA utiliza una segunda cookie llamada <code>calendaria_google_grant</code>, también <code>HttpOnly</code> y cifrada con AES-256-GCM. En el modo predeterminado esta cookie puede contener el identificador de Google, el correo electrónico y el refresh token de la concesión autorizada. En modo Redis contiene una referencia opaca a esos datos cifrados.</p>
+        <p>CalendarIA utiliza una segunda cookie llamada <code>calendaria_google_grant</code>, también <code>HttpOnly</code> y cifrada con AES-256-GCM. En el modo predeterminado esta cookie puede contener el identificador de Google, el correo electrónico y el refresh token de la concesión autorizada. En modo Redis contiene una referencia opaca a esos datos cifrados. Si Redis no está disponible, un nuevo inicio de sesión puede utilizar registros cifrados en memoria del servidor, con referencias opacas y una duración máxima de una hora; se eliminan al expirar o reiniciar la instancia. Las referencias remotas anteriores no se autentican mediante copias locales. Los límites de solicitudes conservan contadores locales durante la interrupción.</p>
         <p>Su duración máxima configurada es de <strong>180 días</strong>. Se utiliza para poder reutilizar la concesión autorizada y reducir solicitudes innecesarias de consentimiento cuando Google no devuelve un refresh token nuevo.</p>
         <p><strong>Cerrar sesión en CalendarIA elimina la cookie de sesión, pero no elimina automáticamente esta concesión persistente ni equivale a revocar el acceso de Google.</strong></p>
 

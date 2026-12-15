@@ -2,7 +2,7 @@
 
 const crypto = require('crypto');
 const config = require('../config');
-const { redisCommand } = require('./redis-rest');
+const { redisCommand, unavailable } = require('./redis-rest');
 
 const SESSION_COOKIE = 'calendaria_session';
 const OAUTH_COOKIE = 'calendaria_oauth';
@@ -109,8 +109,8 @@ function setSession(res, session) {
 }
 
 function clearSession(req, res) {
+  if (config.features.redisSessions) return removeRemoteCookie(req, SESSION_COOKIE, 'session').then(() => clearCookie(res, SESSION_COOKIE));
   clearCookie(res, SESSION_COOKIE);
-  if (config.features.redisSessions) return removeRemoteCookie(req, SESSION_COOKIE, 'session');
 }
 
 function setOAuthState(res, payload) {
@@ -147,6 +147,7 @@ function setGoogleGrant(res, grant) {
     email: grant.email || '',
     refreshToken: grant.refreshToken,
     ...(grant._redisId ? { _redisId: grant._redisId } : {}),
+    ...(grant._localId ? { _localId: grant._localId } : {}),
     expiresAt: Date.now() + GOOGLE_GRANT_MAX_AGE_MS,
   };
   if (config.features.redisSessions) return writeRemoteCookie(res, GOOGLE_GRANT_COOKIE, 'grant', storedGrant, GOOGLE_GRANT_MAX_AGE_SECONDS);
@@ -157,32 +158,72 @@ function setGoogleGrant(res, grant) {
 }
 
 function clearGoogleGrant(res, req) {
+  if (config.features.redisSessions && req) return removeRemoteCookie(req, GOOGLE_GRANT_COOKIE, 'grant').then(() => clearCookie(res, GOOGLE_GRANT_COOKIE));
   clearCookie(res, GOOGLE_GRANT_COOKIE);
-  if (config.features.redisSessions && req) return removeRemoteCookie(req, GOOGLE_GRANT_COOKIE, 'grant');
 }
 
-// Redis holds encrypted credentials; the browser only receives an encrypted opaque ID.
-function remoteKey(kind,id){ return 'calendaria:v1:'+kind+':'+id; }
-function validRemoteId(id){return typeof id==='string' && /^[a-f0-9]{64}$/.test(id);}
+// No cached remote credentials are used to authorize requests. Fresh OAuth
+// logins can use a separate temporary encrypted and revocable memory store.
+const localRecords=new Map();
+const LOCAL_TTL_SECONDS=3600, LOCAL_MAX_RECORDS=2000;
+function sweepLocal(){
+  const now=Date.now();
+  for(const [key,record] of localRecords)if(record.expiresAt<=now)localRecords.delete(key);
+}
+setInterval(sweepLocal,60000).unref();
+function remoteKey(kind,id){return 'calendaria:v1:'+kind+':'+id;}
+function validRemoteId(id){return typeof id==='string'&&/^[a-f0-9]{64}$/.test(id);}
+function authRequired(){return Object.assign(new Error('La sesión dejó de estar disponible. Conecta Google de nuevo.'),{statusCode:401,code:'AUTH_REQUIRED'});}
+function payloadOnly(value){const payload={...value};delete payload._redisId;delete payload._localId;return payload;}
+function writeLocalCookie(res,name,kind,value,ttl){
+  sweepLocal();
+  const existing=validRemoteId(value._localId);
+  const id=existing?value._localId:crypto.randomBytes(32).toString('hex');
+  const key=remoteKey(kind,id),prior=localRecords.get(key);
+  if(existing&&!prior)throw authRequired();
+  if(!existing&&localRecords.size>=LOCAL_MAX_RECORDS)throw unavailable();
+  const expiresAt=Math.min(value.expiresAt,prior?.expiresAt??Date.now()+LOCAL_TTL_SECONDS*1000);
+  if(expiresAt<=Date.now())throw authRequired();
+  const payload={...payloadOnly(value),expiresAt};
+  localRecords.set(key,{encrypted:encrypt(payload),expiresAt});
+  setEncryptedCookie(res,name,{id,kind,storage:'local'},{maxAge:Math.min(ttl,Math.ceil((expiresAt-Date.now())/1000))});
+  return {...payload,_localId:id};
+}
 async function readRemoteCookie(req,name,kind){
   const ref=readEncryptedCookie(req,name);
   if(!validRemoteId(ref?.id)||ref.kind!==kind)return null;
+  if(ref.storage==='local'){
+    const key=remoteKey(kind,ref.id),record=localRecords.get(key);
+    if(!record||record.expiresAt<=Date.now()){localRecords.delete(key);return null;}
+    const value=decrypt(record.encrypted);
+    return value?{...value,_localId:ref.id}:null;
+  }
+  if(ref.storage!==undefined&&ref.storage!=='redis')return null;
   const raw=await redisCommand(['GET',remoteKey(kind,ref.id)]);
   const value=decrypt(raw);
   return value?{...value,_redisId:ref.id}:null;
 }
 async function writeRemoteCookie(res,name,kind,value,ttl){
+  if(validRemoteId(value._localId))return writeLocalCookie(res,name,kind,value,ttl);
   const existing=validRemoteId(value._redisId);
   const id=existing?value._redisId:crypto.randomBytes(32).toString('hex');
-  const payload={...value};delete payload._redisId;
+  const payload=payloadOnly(value);
   const command=['SET',remoteKey(kind,id),encrypt(payload),'EX',String(ttl),...(existing?['XX']:[])];
-  if(await redisCommand(command)!=='OK')throw Object.assign(new Error('La sesión dejó de estar disponible. Conecta Google de nuevo.'),{statusCode:401,code:'AUTH_REQUIRED'});
+  let result;
+  try{result=await redisCommand(command);}
+  catch(error){
+    if(error.code!=='REDIS_UNAVAILABLE'||existing)throw error;
+    return writeLocalCookie(res,name,kind,value,ttl);
+  }
+  if(result!=='OK')throw authRequired();
   setEncryptedCookie(res,name,{id,kind},{maxAge:ttl});
   return {...payload,_redisId:id};
 }
 async function removeRemoteCookie(req,name,kind){
   const ref=readEncryptedCookie(req,name);
-  if(validRemoteId(ref?.id)&&ref.kind===kind)await redisCommand(['DEL',remoteKey(kind,ref.id)]);
+  if(!validRemoteId(ref?.id)||ref.kind!==kind)return;
+  if(ref.storage==='local'){localRecords.delete(remoteKey(kind,ref.id));return;}
+  if(ref.storage===undefined||ref.storage==='redis')await redisCommand(['DEL',remoteKey(kind,ref.id)]);
 }
 function createCsrfToken() {
   return crypto.randomBytes(32).toString('base64url');

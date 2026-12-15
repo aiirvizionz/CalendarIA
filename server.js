@@ -11,6 +11,7 @@ dotenv.config({ quiet: true });
 const config = require('./src/config');
 const { ValidationError, validateEvent } = require('./src/lib/event');
 const { createRateLimiter } = require('./src/lib/rate-limit');
+const { redisStatus } = require('./src/lib/redis-rest');
 const {
   clearGoogleGrant,
   clearOAuthState,
@@ -139,7 +140,7 @@ async function googleContext(req, res) {
       req.session = await setSession(res, context.session);
       if (context.session.refreshToken !== oldRefreshToken) {
         const previousGrant = await readGoogleGrant(req);
-        await setGoogleGrant(res, { ...(previousGrant?.sub === req.session.user.sub && previousGrant._redisId ? {_redisId:previousGrant._redisId} : {}), sub: req.session.user.sub, email: req.session.user.email, refreshToken: context.session.refreshToken });
+        await setGoogleGrant(res, { ...(previousGrant?.sub === req.session.user.sub ? { _redisId: previousGrant._redisId, _localId: previousGrant._localId } : {}), sub: req.session.user.sub, email: req.session.user.email, refreshToken: context.session.refreshToken });
       }
     }
     return context.accessToken;
@@ -188,16 +189,19 @@ app.use(['/api', '/health', '/categorias', '/offline.html', '/service-worker.js'
   res.setHeader('X-Robots-Tag', 'noindex');
   next();
 });
-app.use(publicLimiter);
-app.use('/api', express.json({ limit: '12mb', strict: true, type: 'application/json' }));
-
+// Liveness must not depend on an external provider or limiter.
 app.get('/health', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
   res.status(200).json({
     ok: true,
     service: 'calendaria',
     integrations: config.integrations,
+    ...(redisStatus() !== 'disabled' ? { redis: redisStatus() } : {}),
   });
 });
+
+app.use(publicLimiter);
+app.use('/api', express.json({ limit: '12mb', strict: true, type: 'application/json' }));
 
 app.get('/api/observability/config', (req, res) => {
   res.json({
@@ -228,7 +232,7 @@ app.get('/api/session', async (req, res, next) => {
         req.session = await setSession(res, context.session);
         if (context.session.refreshToken !== session.refreshToken) {
           const previousGrant = await readGoogleGrant(req);
-          await setGoogleGrant(res, { ...(previousGrant?.sub === session.user.sub && previousGrant._redisId ? {_redisId:previousGrant._redisId} : {}), sub: session.user.sub, email: session.user.email, refreshToken: context.session.refreshToken });
+          await setGoogleGrant(res, { ...(previousGrant?.sub === session.user.sub ? { _redisId: previousGrant._redisId, _localId: previousGrant._localId } : {}), sub: session.user.sub, email: session.user.email, refreshToken: context.session.refreshToken });
         }
       }
     }
@@ -253,11 +257,18 @@ app.get('/api/session', async (req, res, next) => {
   });
 });
 
+// A fresh OAuth login can proceed without a saved grant; a remote session
+// must still be validated against Redis before it authorizes any request.
+async function readGrantForLogin(req) {
+  try { return await readGoogleGrant(req); }
+  catch (error) { if (error.code === 'REDIS_UNAVAILABLE') return null; throw error; }
+}
+
 app.get('/api/auth/google/start', requireGoogleIntegration, async (req, res, next) => {
   try {
     const authorization = createAuthorizationRequest();
     const authorizationUrl = new URL(authorization.url);
-    if (!(await readGoogleGrant(req))) authorizationUrl.searchParams.set('prompt', 'consent');
+    if (!(await readGrantForLogin(req))) authorizationUrl.searchParams.set('prompt', 'consent');
     setOAuthState(res, {
       state: authorization.state,
       verifier: authorization.verifier,
@@ -272,7 +283,7 @@ app.get('/api/auth/google/start', requireGoogleIntegration, async (req, res, nex
 app.get('/api/auth/google/callback', requireGoogleIntegration, async (req, res) => {
   const oauthState = readOAuthState(req);
   let savedGrant;
-  try { savedGrant = await readGoogleGrant(req); } catch { return res.redirect('/?auth=error'); }
+  try { savedGrant = await readGrantForLogin(req); } catch { return res.redirect('/?auth=error'); }
   clearOAuthState(res);
 
   try {
@@ -312,7 +323,7 @@ app.get('/api/auth/google/callback', requireGoogleIntegration, async (req, res) 
 
     if (refreshToken) {
       await setGoogleGrant(res, {
-        ...(savedGrant?.sub === user.sub && savedGrant._redisId ? { _redisId: savedGrant._redisId } : {}),
+        ...(savedGrant?.sub === user.sub ? { _redisId: savedGrant._redisId, _localId: savedGrant._localId } : {}),
         sub: user.sub,
         email: user.email,
         refreshToken,
