@@ -95,6 +95,17 @@
       <span>Calendar<span class="brand-accent">IA</span></span>
     </a>
 
+    <nav class="mobile-home-nav" aria-label="Secciones de CalendarIA">
+      <button type="button" class="mobile-home-nav-button is-active" data-mobile-pane="create" aria-label="Crear evento" aria-pressed="true" aria-controls="mobileComposer">
+        <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <span>Crear<span class="mobile-home-label-extra"> evento</span></span>
+      </button>
+      <button type="button" class="mobile-home-nav-button" data-mobile-pane="events" aria-label="Mi agenda" aria-pressed="false" aria-controls="mobileEvents">
+        <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M7.5 3v4M16.5 3v4M3.5 9.5h17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+        <span><span class="mobile-home-label-extra">Mi </span>agenda</span>
+      </button>
+    </nav>
+
     <div class="account-area">
       <div id="userChip" class="user-chip is-hidden" aria-live="polite">
         <span class="user-avatar-wrap">
@@ -110,16 +121,6 @@
   </header>
 
   <main id="mainContent" class="app-shell" tabindex="-1">
-    <nav class="mobile-home-nav" aria-label="Secciones de CalendarIA">
-      <button type="button" class="mobile-home-nav-button is-active" data-mobile-pane="create" aria-pressed="true" aria-controls="mobileComposer">
-        <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-        Crear evento
-      </button>
-      <button type="button" class="mobile-home-nav-button" data-mobile-pane="events" aria-pressed="false" aria-controls="mobileEvents">
-        <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M7.5 3v4M16.5 3v4M3.5 9.5h17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
-        Mi agenda
-      </button>
-    </nav>
     <section class="workspace" aria-label="Agenda de CalendarIA">
       <div class="home-intro"><h1>Organiza tu agenda con inteligencia artificial</h1><p>Convierte texto, imágenes y voz en eventos revisables para Google Calendar. Tú revisas y confirmas antes de guardar. <a href="/welcome">Conoce CalendarIA</a>.</p></div>
       <div id="mobileComposer" class="composer-card">

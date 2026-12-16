@@ -40,3 +40,16 @@ test('mobile save actions are contextual and do not change the Google Calendar s
   assert.match(core, /method: 'PUT'/);
   assert.match(css, /has-unsaved-categories \.event-categories-actions/);
 });
+
+test('mobile switch is centered in the header, not duplicated in main content', () => {
+  const html = read('public/index.html');
+  const css = read('public/mobile-experience.css');
+  assert.match(html, /<header class="site-header">[\s\S]*?<nav class="mobile-home-nav"[\s\S]*?<div class="account-area">[\s\S]*?<\/header>/);
+  assert.equal((html.match(/class="mobile-home-nav"/g) || []).length, 1);
+  assert.doesNotMatch(html, /<main[^>]*>\s*<nav class="mobile-home-nav"/);
+  assert.match(css, /grid-template-columns: 44px minmax\(0, 1fr\) auto/);
+  assert.match(css, /min-height: 44px/);
+  assert.match(css, /html\[data-calendar-theme="light"\] \.mobile-home-nav/);
+  assert.match(html, /aria-label="Crear evento"/);
+  assert.match(html, /aria-label="Mi agenda"/);
+});

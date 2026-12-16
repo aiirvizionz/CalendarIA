@@ -16,8 +16,7 @@ function setMobilePane(value, focusHeading = false) {
   if (composer) composer.inert = mobile && mobilePane !== 'create';
   if (events) events.inert = mobile && mobilePane !== 'events';
   if (focusHeading && mobile) {
-    const anchor = document.querySelector('.mobile-home-nav');
-    anchor?.scrollIntoView({ block: 'start', behavior: 'auto' });
+    window.scrollTo({ top: 0, behavior: 'instant' });
   }
 }
 
