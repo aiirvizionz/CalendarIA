@@ -66,7 +66,7 @@ function securityHeaders(req, res, next) {
     "frame-ancestors 'none'",
     "form-action 'self' https://accounts.google.com",
     "script-src 'self' https://browser.sentry-cdn.com",
-    "style-src 'self' https://fonts.googleapis.com",
+    "style-src 'self' https://fonts.googleapis.com 'sha256-cBVAwNFfOToJi5kD8679aAjms8S63D2Kg4q3uBh3qzc='",
     "font-src 'self' https://fonts.gstatic.com",
     "img-src 'self' data: blob: https://*.googleusercontent.com",
     "media-src 'self' blob:",
@@ -202,7 +202,8 @@ app.get('/health', (req, res) => {
   });
 });
 
-app.use(publicLimiter);
+// HTML and static resources must never consume the API quota: one page loads many assets.
+app.use('/api', publicLimiter);
 const smallJson = express.json({ limit: '32kb', strict: true, type: 'application/json' });
 app.use('/api', (req,res,next) => req.method === 'POST' && req.path === '/ai/analyze' ? next() : smallJson(req,res,next));
 
@@ -548,7 +549,7 @@ app.delete(
 
 function servePage(fileName) {
   return (req, res) => {
-    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Cache-Control', 'no-store');
     res.sendFile(path.join(publicDir, fileName));
   };
 }
@@ -576,6 +577,9 @@ app.use(express.static(publicDir, {
   index: false,
   maxAge: 0,
   etag: true,
+  setHeaders(res, filePath) {
+    res.setHeader('Cache-Control', /(?:service-worker\.js|offline\.html|manifest\.webmanifest)$/.test(filePath) ? 'no-cache, must-revalidate' : 'public, max-age=0, must-revalidate');
+  },
 }));
 
 app.use((req, res) => {

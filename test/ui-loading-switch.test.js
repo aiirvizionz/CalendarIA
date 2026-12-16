@@ -10,7 +10,7 @@ const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
 
 test('elimina las categorías placeholder y espera las preferencias persistidas', () => {
   const guard = read('public/js/category-loading-guard.js');
-  const footer = read('public/footer.css');
+  const footer = read('public/category-state.css');
 
   assert.match(guard, /\[data-event-type-choice="true"\]/);
   const html = read('public/index.html');
@@ -35,7 +35,7 @@ test('carga el selector de análisis de imagen antes del flujo principal', () =>
 });
 
 test('mantiene negro el fondo de cualquier categoría seleccionada', () => {
-  const footer = read('public/footer.css');
+  const footer = read('public/category-state.css');
   assert.match(footer, /\.choice-grid-categories input:checked \+ span/);
   assert.match(footer, /background: #111316 !important/);
   assert.doesNotMatch(footer, /input\[value="examen"\]:checked/);

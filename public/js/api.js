@@ -2,17 +2,11 @@ import { request as sendRequest } from './http-client.js';
 import './category-loading-guard.js';
 import './event-categories-ui.js';
 import './multi-event-ui.js';
-import './shared-footer.js';
 import './roadmap-client.js';
 
-// Progressive UI enhancements. They are intentionally not awaited so a visual
-// enhancement can never prevent the main CalendarIA application from starting.
-void import('./events-view-ui.js?v=4').catch((error) => {
-  console.error('events_view_enhancement_failed', error);
-});
-void import('./category-gestures-ui.js?v=4').catch((error) => {
-  console.error('category_gestures_enhancement_failed', error);
-});
+// The current UI is a single module graph, never an optional prototype upgrade.
+import './events-view-ui.js';
+import './category-gestures-ui.js';
 
 let csrfToken = '';
 

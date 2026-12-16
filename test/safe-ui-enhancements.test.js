@@ -8,12 +8,15 @@ function read(path) {
   return fs.readFileSync(path, 'utf8');
 }
 
-test('las mejoras visuales se cargan sin bloquear el módulo principal', () => {
+test('la interfaz definitiva y sus hojas de estilo se cargan antes de revelar la aplicación', () => {
   const api = read('public/js/api.js');
-  assert.match(api, /void import\('\.\/events-view-ui\.js\?v=4'\)\.catch/);
-  assert.match(api, /void import\('\.\/category-gestures-ui\.js\?v=4'\)\.catch/);
-  assert.doesNotMatch(api, /^import '\.\/events-view-ui\.js/m);
-  assert.doesNotMatch(api, /^import '\.\/category-gestures-ui\.js/m);
+  const html = read('public/index.html');
+  assert.match(api, /import '\.\/events-view-ui\.js';/);
+  assert.match(api, /import '\.\/category-gestures-ui\.js';/);
+  assert.doesNotMatch(api, /void import\(/);
+  for(const file of ['events-view.css','desktop-color-palette.css','category-gestures.css']){
+    assert.ok(html.includes('data-app-style href="/'+file+'"'));
+  }
 });
 
 test('la vista de eventos usa controles del mismo estilo que actualizar y precarga meses', () => {
@@ -56,7 +59,8 @@ test('las categorías son compactas, sin fondo gris de color y conservan swipe',
   const baseUi = read('public/js/event-categories-ui.js');
   const css = read('public/category-gestures.css');
   assert.match(ui, /Arrastra para reordenar la categoría/);
-  assert.match(ui, /category-gestures\.css\?v=4/);
+  assert.match(read('public/index.html'), /data-app-style href="\/category-gestures\.css"/);
+  assert.doesNotMatch(ui, /createElement\('link'\)/);
   assert.match(ui, /M5 8h14M5 12h14M5 16h14/);
   assert.match(ui, /SWIPE_DELETE_MIN/);
   assert.match(ui, /Eliminar/);

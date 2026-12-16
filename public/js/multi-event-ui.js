@@ -26,22 +26,6 @@ async function createWithApi(event) {
 
 
 
-function injectStyles() {
-  if (document.querySelector('link[data-multi-event-styles]')) return;
-  const link = document.createElement('link');
-  link.rel = 'stylesheet';
-  link.href = '/multi-event.css?v=2';
-  link.dataset.multiEventStyles = 'true';
-  document.head.appendChild(link);
-
-  if (!document.querySelector('link[data-multi-event-polish]')) {
-    const polish = document.createElement('link');
-    polish.rel = 'stylesheet';
-    polish.href = '/ux-polish.css?v=1';
-    polish.dataset.multiEventPolish = 'true';
-    document.head.appendChild(polish);
-  }
-}
 
 function createModeControl() {
   if ($('imageAnalysisMode')) return;
@@ -447,7 +431,6 @@ function bindEvents() {
 }
 
 function initialize() {
-  injectStyles();
   createModeControl();
   createReviewPanel();
   bindEvents();

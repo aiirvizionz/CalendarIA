@@ -258,3 +258,37 @@ test('Redis caído no bloquea health ni páginas públicas ni una sesión anóni
   assert.equal(health.status,200);
   assert.deepEqual(await health.json(),{ok:true,service:'calendaria'});
 });
+
+
+test('recargar repetidamente no consume la cuota API ni bloquea CSS, módulos o logotipos', async t => {
+  const port=41000+Math.floor(Math.random()*10000), origin='http://127.0.0.1:'+port;
+  const processState=startServer({...process.env,NODE_ENV:'test',PORT:String(port),APP_BASE_URL:origin});
+  t.after(()=>processState.child.kill('SIGTERM'));
+  await waitForServer(processState);
+  const routes=['/','/categorias','/app-base.css','/dark-theme.css','/navigation.css','/events-view.css','/js/app.js','/js/app-bootstrap.js','/assets/calendaria-logo.svg','/service-worker.js'];
+  // Exhaust the real API's public quota first, then verify assets repeatedly.
+  for(let i=0;i<121;i++){
+    const response=await fetch(origin+'/api/session');
+    assert.equal(response.status,i===120?429:200);
+    await response.arrayBuffer();
+  }
+  for(let i=0;i<15;i++){
+    await Promise.all(routes.map(async route=>{
+      const response=await fetch(origin+route);
+      assert.equal(response.status,200,route);
+      assert.equal(response.headers.get('ratelimit-limit'),null,route);
+      const type=response.headers.get('content-type');
+      if(route.endsWith('.css'))assert.match(type,/text\/css/);
+      if(route.endsWith('.js'))assert.match(type,/javascript/);
+      if(route.endsWith('.svg'))assert.match(type,/image\/svg\+xml/);
+      if(route==='/'||route==='/categorias')assert.equal(response.headers.get('cache-control'),'no-store');
+      await response.arrayBuffer();
+    }));
+  }
+  for(const old of ['/styles.css','/footer.css','/js/shared-footer.js'])assert.equal((await fetch(origin+old)).status,404);
+  const response=await fetch(origin+'/');
+  const html=await response.text();
+  const style=html.match(/<style id="app-critical">([\s\S]*?)<\/style>/)[1];
+  const hash=require('node:crypto').createHash('sha256').update(style).digest('base64');
+  assert.ok(response.headers.get('content-security-policy').includes("'sha256-"+hash+"'"));
+});

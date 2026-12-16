@@ -254,6 +254,7 @@ function updateAuthUI() {
   const sessionError = Boolean(state.session.sessionError);
   const authenticated = Boolean(state.session.authenticated);
   document.body.classList.toggle('is-authenticated', authenticated);
+  document.body.classList.toggle('is-session-pending', !statusKnown && !sessionError);
   if(!authenticated){state.pendingCreated.clear();if(state.reconcileTimer)window.clearTimeout(state.reconcileTimer);}
   const googleConfigured = integrationEnabled('google');
   const geminiConfigured = integrationEnabled('gemini');
@@ -355,6 +356,12 @@ function renderEvents() {
   if (state.eventsError) {
     emptyTitle.textContent = 'No se pudo sincronizar la agenda';
     emptyCopy.textContent = state.eventsError + ' Pulsa actualizar para reintentar.';
+  } else if (state.session.integrations === null && !state.session.sessionError) {
+    emptyTitle.textContent = 'Verificando tu sesión';
+    emptyCopy.textContent = 'Estamos comprobando la conexión con Google Calendar.';
+  } else if (state.session.sessionError) {
+    emptyTitle.textContent = 'No se pudo verificar la conexión';
+    emptyCopy.textContent = 'Pulsa Reintentar conexión para consultar tu agenda.';
   } else if (!state.session.authenticated) {
     emptyTitle.textContent = 'Conecta Google Calendar';
     emptyCopy.textContent = 'Inicia sesión para consultar y administrar tus próximos eventos.';
@@ -877,6 +884,8 @@ async function initialize() {
   });
   renderEvents();
   updateAuthUI();
+  // Local UI is initialized independently of Google, Redis and Supabase.
+  document.documentElement.dataset.appInitialized = 'true';
 
   try {
     state.session = await loadSession();
@@ -903,4 +912,4 @@ async function initialize() {
   }
 }
 
-initialize();
+void initialize().catch(error => console.error('app_initialization_failed', error));

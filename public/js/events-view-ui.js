@@ -14,14 +14,6 @@ const state = {
 
 function $(id) { return document.getElementById(id); }
 
-function addStylesheet(href, marker) {
-  if (document.querySelector(`link[data-${marker}]`)) return;
-  const link = document.createElement('link');
-  link.rel = 'stylesheet';
-  link.href = href;
-  link.dataset[marker] = 'true';
-  document.head.appendChild(link);
-}
 
 function startOfMonth(date) {
   return new Date(date.getFullYear(), date.getMonth(), 1);
@@ -69,10 +61,10 @@ function injectUI() {
   switcher.setAttribute('aria-label', 'Vista de eventos');
   switcher.innerHTML = `
     <button class="icon-button events-view-button is-active" type="button" data-events-view="list" aria-pressed="true" aria-label="Vista de lista" title="Lista">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
     </button>
     <button class="icon-button events-view-button" type="button" data-events-view="calendar" aria-pressed="false" aria-label="Vista de calendario" title="Calendario">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M7 3v4M17 3v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M7 3v4M17 3v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
     </button>`;
   headingActions.prepend(switcher);
 
@@ -113,7 +105,8 @@ function injectUI() {
     state.accountKey = key; state.accountGeneration++;
     state.monthCache.clear(); state.monthRequests.clear(); state.selectedDate = '';
     if (state.mode === 'calendar') renderCalendar();
-    if (key) scheduleReload(150);
+    state.preloadStarted = false;
+    if (key && state.mode === 'calendar') preloadCalendar();
   });
   window.addEventListener('calendaria:calendar-changed', () => {state.monthCache.clear();scheduleReload(100);});
   window.addEventListener('calendaria:event-edited', () => {
@@ -121,7 +114,7 @@ function injectUI() {
   });
 
   const observer = new MutationObserver(() => {
-    if (state.preloadStarted) scheduleReload(700);
+    if (state.mode === 'calendar' && state.accountKey && state.preloadStarted) scheduleReload(700);
   });
   observer.observe(eventsList, { childList: true, subtree: true });
 }
@@ -147,9 +140,10 @@ function setMode(mode) {
   calendar?.classList.toggle('is-hidden', !isCalendar);
 
   if (isCalendar) {
+    if (state.accountKey) preloadCalendar();
     const key = monthKey(state.month);
     if (state.monthCache.has(key)) renderCalendar();
-    else void loadMonth(state.month, { showLoading: true });
+    else void loadMonth(state.month, { showLoading: true }).catch(() => {});
   }
 }
 
@@ -162,14 +156,15 @@ function moveMonth(delta) {
 
   const key = monthKey(next);
   if (state.monthCache.has(key)) renderCalendar();
-  else void loadMonth(next, { showLoading: true });
+  else void loadMonth(next, { showLoading: true }).catch(() => {});
 
   const following = new Date(next.getFullYear(), next.getMonth() + 1, 1);
-  void loadMonth(following, { showLoading: false });
+  void loadMonth(following, { showLoading: false }).catch(() => {});
 }
 
 function scheduleReload(delay = 400) {
   window.clearTimeout(state.reloadTimer);
+  if (state.mode !== 'calendar' || !state.accountKey) return;
   state.reloadTimer = window.setTimeout(() => {
     void loadMonth(state.month, { force: true, showLoading: false }).catch(()=>{});
   }, delay);
@@ -188,6 +183,7 @@ function renderLoadError() {
 }
 
 async function loadMonth(date, { force = false, showLoading = false } = {}) {
+  if (!state.accountKey) { if (showLoading) renderLoadError(); return []; }
   const key = monthKey(date);
   const accountGeneration = state.accountGeneration;
   if (state.monthRequests.has(key)) return state.monthRequests.get(key);
@@ -361,11 +357,7 @@ function enhanceDesktopColorPicker() {
 }
 
 function initialize() {
-  addStylesheet('/events-view.css?v=4', 'eventsViewStyles');
-  addStylesheet('/desktop-color-palette.css?v=2', 'desktopColorPaletteStyles');
   injectUI();
-  preloadCalendar();
-
   const tryColorPicker = () => {
     enhanceDesktopColorPicker();
     if (!$('eventCategoryColorOptions')) window.setTimeout(tryColorPicker, 250);

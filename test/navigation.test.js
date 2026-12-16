@@ -36,7 +36,8 @@ test('tema claro conserva la misma geometría e iconos compactos que el tema osc
   const styles=read('public/navigation.css');
   assert.match(styles,/\.workspace\s*\{[\s\S]*grid-template-columns:\s*minmax\(0, 1\.55fr\) minmax\(300px, \.75fr\)/);
   assert.match(styles,/\.tab-icon\s*\{[\s\S]*width:\s*18px;[\s\S]*height:\s*18px/);
-  assert.match(styles,/\.brand-logo,[\s\S]*\.footer-brand-logo[\s\S]*width:\s*38px/);
+  assert.match(styles,/\.brand-logo\s*\{[^}]*width:\s*38px/);
+  assert.match(read('public/unified-footer.css'),/\.calendar-footer-brand img\s*\{[^}]*width:\s*30px/);
   assert.match(styles,/html\[data-calendar-theme="light"\] \.composer-card/);
 });
 test('menú móvil usa hamburger sin borde y una X animada dentro del drawer',()=>{
