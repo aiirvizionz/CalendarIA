@@ -43,3 +43,21 @@ test('main application contains the final footer directly in HTML', () => {
   const footer=app.match(/<footer class="calendar-footer">[\s\S]*?<\/footer>/)[0];
   for (const route of requiredRoutes) assert.ok(footer.includes(route));
 });
+
+test('legal pages share the CalendarIA theme palette and saved preference', () => {
+  const style = fs.readFileSync(path.join(root, 'public', 'privacy-dark.css'), 'utf8');
+  const themeScript = fs.readFileSync(path.join(root, 'public', 'js', 'legal-theme.js'), 'utf8');
+  for (const page of [privacy, terms]) {
+    assert.match(page, /<html[^>]*data-calendar-theme="dark"/);
+    assert.match(page, /<script src="\/js\/legal-theme\.js"><\/script>/);
+    assert.match(page, /href="\/privacy-dark\.css\?v=2"/);
+    assert.doesNotMatch(page, /class="ambient /);
+  }
+  assert.match(style, /html\[data-calendar-theme="dark"\]/);
+  assert.match(style, /#f6f2ed/);
+  assert.match(style, /#f5f2ed/);
+  assert.match(style, /\.policy-card/);
+  assert.match(themeScript, /calendaria:theme/);
+  assert.match(themeScript, /prefers-color-scheme: dark/);
+  assert.match(themeScript, /addEventListener\('storage'/);
+});
