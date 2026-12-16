@@ -1,0 +1,57 @@
+/* CalendarIA startup — premium paper loader. Scoped; no global layout overrides. */
+html[data-app-loading][data-calendar-theme="light"] {background:#f5f4f1;color:#181a1c;color-scheme:light}
+html[data-app-loading] #appStartup {
+  position:fixed;inset:0;z-index:4000;max-width:none;width:100%;
+  min-height:100dvh;margin:0;padding:32px;display:flex;align-items:center;
+  justify-content:center;overflow:hidden;background:transparent;
+}
+#appStartup .cia-loader{
+  --cia-ink:#181a1c;--cia-paper:#fff;--cia-under:#eae7e2;
+  --cia-divider:rgba(24,26,28,.15);--cia-dot:#181a1c;
+  --cia-gradient-hi:#fff;--cia-gradient-mid:#efeeeb;--cia-gradient-lo:#c9c9c7;
+  --cia-drop:rgba(23,25,29,.17);--cia-crease:rgba(24,26,28,.24);
+  display:block;width:138px;height:auto;aspect-ratio:148/162;position:relative;
+  color:var(--cia-ink);line-height:0;flex:none;isolation:isolate;
+}
+html[data-calendar-theme="dark"] #appStartup .cia-loader{
+  --cia-ink:#f3f1ee;--cia-paper:#17191d;--cia-under:#111316;
+  --cia-divider:rgba(243,241,238,.18);--cia-dot:#f3f1ee;
+  --cia-gradient-hi:#92939a;--cia-gradient-mid:#4b4d53;--cia-gradient-lo:#25272d;
+  --cia-drop:rgba(0,0,0,.33);--cia-crease:rgba(243,241,238,.36);
+}
+#appStartup .cia-loader>svg{display:block;width:100%;height:100%;overflow:visible}
+#appStartup .cia-loader__under{fill:var(--cia-under)}
+#appStartup .cia-loader__page{fill:var(--cia-paper)}
+#appStartup .cia-loader__outline,#appStartup .cia-loader__rings{
+  fill:none;stroke:var(--cia-ink);stroke-width:1.62;stroke-linecap:round;stroke-linejoin:round
+}
+#appStartup .cia-loader__divider{fill:none;stroke:var(--cia-divider);stroke-width:1.16}
+#appStartup .cia-loader__dot{fill:var(--cia-dot);opacity:.22}
+#appStartup .cia-loader__dot.is-active{opacity:.62}
+#appStartup .cia-loader__fold{filter:drop-shadow(1px 2px 2px var(--cia-drop))}
+#appStartup .cia-loader__fold-face,#appStartup .cia-loader__fold-edge,
+#appStartup .cia-loader__fold-crease,#appStartup .cia-loader__fold-highlight{opacity:0}
+#appStartup .cia-loader__fold-edge{fill:none;stroke:var(--cia-crease);stroke-width:.72}
+#appStartup .cia-loader__fold-crease{fill:none;stroke:var(--cia-crease);stroke-width:1;stroke-linecap:round}
+#appStartup .cia-loader__fold-highlight{fill:none;stroke:var(--cia-gradient-hi);stroke-width:1.2;stroke-linecap:round}
+#appStartup .cia-loader__grad stop:nth-child(1){stop-color:var(--cia-gradient-hi)}
+#appStartup .cia-loader__grad stop:nth-child(2){stop-color:var(--cia-gradient-mid)}
+#appStartup .cia-loader__grad stop:nth-child(3){stop-color:var(--cia-gradient-lo)}
+#appStartup #appStartupMessage{
+ position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
+ clip:rect(0,0,0,0);white-space:nowrap;border:0
+}
+#appStartup #appStartupRetry[hidden]{display:none!important}
+#appStartup:has(#appStartupRetry:not([hidden])){
+ flex-direction:column;gap:16px;text-align:center
+}
+#appStartup:has(#appStartupRetry:not([hidden])) .cia-loader{display:none}
+#appStartup:has(#appStartupRetry:not([hidden])) #appStartupMessage{
+ position:static;width:auto;height:auto;overflow:visible;clip:auto;margin:0;
+ padding:0;white-space:normal;max-width:26rem;font-size:15px;line-height:1.5
+}
+#appStartup:has(#appStartupRetry:not([hidden])) #appStartupRetry{
+ display:inline-block;padding:11px 18px;border:1px solid currentColor;
+ border-radius:12px;text-decoration:none;font-size:14px
+}
+@media(prefers-reduced-motion:reduce){#appStartup .cia-loader__fold{filter:none}}

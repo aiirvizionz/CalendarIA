@@ -59,7 +59,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
   <style id="app-critical">html[data-app-loading]{background:#08090b;color:#f3f1ee;color-scheme:dark}html[data-app-loading] body{margin:0;padding:0;min-height:100vh;display:grid;place-items:center;background:transparent;color:inherit;font:16px system-ui,sans-serif}html[data-app-loading] body>*:not(#appStartup){display:none!important}#appStartup{max-width:28rem;padding:24px;text-align:center}#appStartup a{color:inherit}html:not([data-app-loading]) #appStartup{display:none!important}</style>
+  <link rel="stylesheet" data-app-style href="/startup-loader.css">
   <script src="/js/app-bootstrap.js"></script>
+  <script defer src="/js/startup-loader.js"></script>
   <link rel="stylesheet" data-app-style href="/app-base.css">
   <link rel="stylesheet" data-app-style href="/mobile-layout-v3.css">
   <link rel="stylesheet" data-app-style href="/category-state.css">
@@ -74,7 +76,16 @@
   <link rel="stylesheet" data-app-style href="/category-gestures.css">
 </head>
 <body>
-  <div id="appStartup" role="status" aria-live="polite"><p id="appStartupMessage">Cargando CalendarIA…</p><a id="appStartupRetry" href="/" hidden>Volver a cargar</a><noscript>Activa JavaScript para usar CalendarIA.</noscript></div>
+  <div id="appStartup" role="status" aria-live="polite" aria-label="Cargando CalendarIA">
+    <div class="cia-loader" data-calendar-loader aria-hidden="true">
+      <svg viewBox="0 0 148 162" width="138" height="151" aria-hidden="true" focusable="false">
+        <path d="M129 52v72a13 13 0 0 1-13 13H32a13 13 0 0 1-13-13V42a13 13 0 0 1 13-13h84a13 13 0 0 1 13 13v10 M19 52H129 M52 21v15 M96 21v15" fill="none" stroke="currentColor" stroke-width="1.62" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <p id="appStartupMessage">Cargando CalendarIA…</p>
+    <a id="appStartupRetry" href="/" hidden>Volver a cargar</a>
+    <noscript>Activa JavaScript para usar CalendarIA.</noscript>
+  </div>
 
   <a class="skip-link" href="#mainContent">Saltar al contenido principal</a>
   <header class="site-header">
