@@ -239,6 +239,7 @@ function updateEditorActions() {
   discard.disabled = state.saving || !state.dirty;
   save.disabled = state.saving || !state.dirty;
   save.textContent = state.saving ? 'Guardando…' : 'Guardar cambios';
+  $('eventCategoriesSection')?.classList.toggle('has-unsaved-categories', state.dirty);
   $('eventCategoriesToolbarCopy').textContent = `${state.draft.length}/${MAX_CATEGORIES} categorías`;
   const workspace = $('eventCategoriesWorkspace');
   if (workspace) workspace.inert = state.saving;
@@ -585,8 +586,15 @@ function closeColorPicker() {
   document.body.classList.remove('is-color-picker-open');
   state.colorEditingId = '';
   const focusTarget = state.colorReturnFocus;
+  const previousCategoryId = state.colorEditingId;
   state.colorReturnFocus = null;
-  window.setTimeout(() => focusTarget?.focus?.(), 0);
+  window.setTimeout(() => {
+    const restored = focusTarget?.isConnected ? focusTarget
+      : [...document.querySelectorAll('#eventCategoriesList .event-category-row')]
+        .find((row) => row.dataset.draftId === previousCategoryId)
+        ?.querySelector('.event-category-color-trigger');
+    restored?.focus?.();
+  }, 0);
 }
 
 function nextAvailableColorId() {

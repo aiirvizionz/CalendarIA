@@ -1,0 +1,115 @@
+/* Responsive progressive disclosure for the app's mobile home views. */
+.mobile-home-nav { display: none; }
+@media (max-width: 900px) {
+  .mobile-home-nav {
+    position: sticky;
+    top: max(8px, env(safe-area-inset-top));
+    z-index: 25;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+    width: 100%;
+    margin: 0 0 14px;
+    padding: 5px;
+    border: 1px solid rgba(255,255,255,.16);
+    border-radius: 17px;
+    background: rgba(27, 28, 30, .93);
+    box-shadow: 0 12px 30px rgba(0,0,0,.15);
+    backdrop-filter: blur(18px);
+  }
+  .mobile-home-nav-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    min-width: 0;
+    min-height: 48px;
+    padding: 10px 6px;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    color: #d4d0cc;
+    font: inherit;
+    font-size: .88rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: color 140ms ease, background 140ms ease;
+  }
+  .mobile-home-nav-button.is-active {
+    background: #f7f3ed;
+    color: #151719;
+    box-shadow: 0 4px 14px rgba(0,0,0,.17);
+  }
+  .mobile-home-nav-button:focus-visible {
+    outline: 2px solid #f7f3ed;
+    outline-offset: 2px;
+  }
+  body.is-categories-view .mobile-home-nav { display: none !important; }
+  body[data-mobile-pane="events"] .composer-card,
+  body:not([data-mobile-pane="events"]) .events-card { display: none !important; }
+  .workspace { gap: 0 !important; }
+  .composer-card, .events-card {
+    width: 100% !important;
+    min-width: 0 !important;
+    border-radius: 20px !important;
+  }
+  .panel-wrap, .events-card { padding: clamp(14px, 3.8vw, 22px) !important; }
+  .panel-wrap .field { margin-bottom: 16px; }
+  .field label, .field legend { font-size: .87rem; font-weight: 700; }
+  .field input[type="text"], .field input[type="date"], .field input[type="time"],
+  .field input[type="number"], .field select, .field textarea {
+    min-height: 48px;
+    max-width: 100%;
+    font-size: 16px;
+  }
+  .choice-grid-categories, .choice-grid-reminders {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px !important;
+  }
+  .choice-grid-categories .choice span, .choice-grid-reminders .choice span {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px !important;
+    padding: 9px 12px !important;
+    border-radius: 999px;
+    font-size: .79rem !important;
+    line-height: 1.25;
+  }
+  .tabs .tab { min-height: 66px !important; padding: 9px 3px !important; gap: 5px; }
+  .tabs .tab span { font-size: .78rem; overflow-wrap: normal !important; }
+  .button-full, #confirmReviewButton { min-height: 49px; }
+  .events-heading { flex-wrap: wrap; align-items: center !important; }
+  .events-heading h2 { font-size: 1.38rem; line-height: 1.15; }
+  .events-heading-actions { gap: 7px; }
+  .events-heading-actions .icon-button {
+    width: 42px;
+    min-width: 42px;
+    height: 42px;
+    display: grid;
+    place-items: center;
+    border-radius: 12px;
+  }
+  .events-heading-actions .count-badge { min-height: 34px; min-width: 34px; display: grid; place-items: center; }
+  .events-calendar-toolbar { grid-template-columns: 44px minmax(0,1fr) 44px; gap: 4px; padding: 9px; }
+  .events-calendar-nav { width: 44px; height: 44px; }
+  .events-calendar-month { font-size: clamp(.78rem, 3.5vw, .94rem); }
+  .events-calendar-grid { padding-inline: 6px; gap: 2px; }
+  .events-calendar-weekdays { padding-inline: 6px; font-size: .64rem; }
+  .events-calendar-day { min-width: 0; min-height: 36px; border-radius: 10px; }
+  .events-calendar-day:focus-visible { outline: 2px solid #151719; outline-offset: -2px; }
+  .events-calendar-day-events { gap: 9px; }
+  .events-calendar-day-event { min-height: 56px; }
+  .event-card { min-width: 0; }
+  .event-actions .icon-button { min-width: 40px; min-height: 40px; }
+  .toast-region { bottom: calc(10px + env(safe-area-inset-bottom)) !important; }
+}
+@media (max-width: 390px) {
+  .mobile-home-nav-button { font-size: .8rem; gap: 5px; }
+  .events-card .events-heading-actions { width: 100%; justify-content: flex-start; }
+  .events-calendar-day { font-size: .68rem; min-height: 34px; }
+  .choice-grid-categories .choice span, .choice-grid-reminders .choice span { padding-inline: 10px !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mobile-home-nav-button { transition: none; }
+}

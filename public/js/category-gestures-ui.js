@@ -1,155 +1,154 @@
-const SWIPE_REVEAL = 86;
-const SWIPE_DELETE_MIN = 124;
+/* Category editor enhancement: compact summary, explicit editing and safe removal on touch screens. */
+const mobileCategoryMedia = window.matchMedia('(max-width: 900px)');
+let expandedCategoryId = null;
 
-
-function closeOpenRows(except = null) {
-  document.querySelectorAll('.event-category-row.is-swipe-open').forEach((row) => {
-    if (row === except) return;
-    const content = row.querySelector('.category-swipe-content');
-    if (content) content.style.transform = 'translateX(0px)';
-    row.classList.remove('is-swipe-open');
-  });
-}
-
-function requestDelete(row, nativeDelete) {
-  if (!nativeDelete || nativeDelete.disabled) {
-    const content = row.querySelector('.category-swipe-content');
-    if (content) content.style.transform = 'translateX(0px)';
-    row.classList.remove('is-swipe-open');
-    return;
-  }
-
-  const content = row.querySelector('.category-swipe-content');
-  row.classList.add('is-removing');
-  if (content) content.style.transform = 'translateX(-105%)';
-  window.setTimeout(() => nativeDelete.click(), 170);
-}
-
-function bindSwipe(row, content, nativeDelete, deleteButton) {
-  let gesture = null;
-  let currentX = 0;
-
-  const apply = (x, animate = true) => {
-    currentX = x;
-    content.classList.toggle('is-no-transition', !animate);
-    content.style.transform = `translateX(${x}px)`;
-    row.classList.toggle('is-swipe-open', x <= -40);
-    if (!animate) requestAnimationFrame(() => content.classList.remove('is-no-transition'));
-  };
-
-  const reset = () => apply(0);
-  const reveal = () => apply(-SWIPE_REVEAL);
-
-  content.addEventListener('pointerdown', (event) => {
-    if (event.pointerType === 'mouse' && event.button !== 0) return;
-    if (event.target.closest('button, select, textarea, a, .event-category-drag-handle, .event-category-color-trigger')) return;
-    if (event.pointerType === 'mouse' && event.target.closest('input')) return;
-
-    closeOpenRows(row);
-    gesture = {
-      pointerId: event.pointerId,
-      startX: event.clientX,
-      startY: event.clientY,
-      offset: row.classList.contains('is-swipe-open') ? -SWIPE_REVEAL : 0,
-      horizontal: false,
-    };
-    try { content.setPointerCapture(event.pointerId); } catch { /* optional */ }
-  });
-
-  content.addEventListener('pointermove', (event) => {
-    if (!gesture || event.pointerId !== gesture.pointerId) return;
-    const dx = event.clientX - gesture.startX;
-    const dy = event.clientY - gesture.startY;
-
-    if (!gesture.horizontal) {
-      if (Math.abs(dx) < 8) return;
-      if (Math.abs(dx) <= Math.abs(dy) * 1.2) return;
-      gesture.horizontal = true;
-    }
-
-    event.preventDefault();
-    const maxLeft = Math.min(180, Math.max(SWIPE_DELETE_MIN, row.clientWidth * 0.42));
-    const x = Math.max(-maxLeft, Math.min(8, gesture.offset + dx));
-    apply(x, false);
-  }, { passive: false });
-
-  const finish = (event) => {
-    if (!gesture || event.pointerId !== gesture.pointerId) return;
-    const wasHorizontal = gesture.horizontal;
-    gesture = null;
-    try { content.releasePointerCapture(event.pointerId); } catch { /* optional */ }
-    content.classList.remove('is-no-transition');
-    if (!wasHorizontal) return;
-
-    const deleteThreshold = -Math.min(160, Math.max(SWIPE_DELETE_MIN, row.clientWidth * 0.36));
-    if (currentX <= deleteThreshold && nativeDelete && !nativeDelete.disabled) requestDelete(row, nativeDelete);
-    else if (currentX <= -40 && nativeDelete && !nativeDelete.disabled) reveal();
-    else reset();
-  };
-
-  content.addEventListener('pointerup', finish);
-  content.addEventListener('pointercancel', finish);
-  deleteButton.addEventListener('click', () => requestDelete(row, nativeDelete));
+function mobileCategoryButton(className, label, text) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = className;
+  button.textContent = text;
+  button.setAttribute('aria-label', label);
+  return button;
 }
 
 function enhanceRow(row) {
-  if (!row || row.classList.contains('event-category-desktop-row') || row.dataset.compactGestureEnhanced === 'true') return;
+  if (!row || row.classList.contains('event-category-desktop-row') ||
+      row.dataset.mobileCategoryEnhanced === 'true' || !mobileCategoryMedia.matches) return;
 
-  const handle = row.querySelector('.event-category-drag-handle');
   const fields = row.querySelector('.event-category-fields');
+  const handle = row.querySelector('.event-category-drag-handle');
   const nativeDelete = row.querySelector('.event-category-delete');
-  if (!handle || !fields || !nativeDelete) return;
+  const nameInput = row.querySelector('.event-category-name');
+  const colorButton = row.querySelector('.event-category-color-trigger');
+  if (!fields || !handle || !nativeDelete || !nameInput || !colorButton) return;
 
-  row.dataset.compactGestureEnhanced = 'true';
-  row.classList.add('event-category-compact-row');
+  const categoryId = row.dataset.draftId;
+  row.dataset.mobileCategoryEnhanced = 'true';
+  row.classList.add('event-category-mobile-row');
 
-  handle.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14M5 12h14M5 16h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+  const summary = mobileCategoryButton('category-mobile-summary', 'Editar categoría ' + nameInput.value, '');
+  const dot = document.createElement('span');
+  dot.className = 'category-mobile-dot';
+  const syncDot = () => {
+    dot.style.backgroundColor = colorButton.style.getPropertyValue('--category-color');
+  };
+  syncDot();
+
+  const copy = document.createElement('span');
+  copy.className = 'category-mobile-copy';
+  const title = document.createElement('strong');
+  title.className = 'category-mobile-name';
+  title.textContent = nameInput.value || 'Sin nombre';
+  const subtitle = document.createElement('span');
+  subtitle.className = 'category-mobile-color';
+  subtitle.textContent = colorButton.querySelector('.event-category-color-name')?.textContent || 'Elegir color';
+  copy.append(title, subtitle);
+
+  const chevron = document.createElement('span');
+  chevron.className = 'category-mobile-chevron';
+  chevron.setAttribute('aria-hidden', 'true');
+  chevron.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  summary.append(dot, copy, chevron);
+
+  const details = document.createElement('div');
+  details.className = 'category-mobile-details';
+  const detailsId = 'category-mobile-detail-' + categoryId.replace(/[^a-zA-Z0-9_-]/g, '-');
+  details.id = detailsId;
+  summary.setAttribute('aria-controls', detailsId);
+
+  const help = document.createElement('p');
+  help.className = 'category-mobile-help';
+  help.textContent = 'Personaliza el nombre y el color de esta categoría.';
+
+  const controls = document.createElement('div');
+  controls.className = 'category-mobile-controls';
   handle.title = 'Arrastra para reordenar la categoría';
   handle.setAttribute('aria-label', 'Arrastra para reordenar la categoría');
+  handle.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 8h14M5 12h14M5 16h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+  const up = mobileCategoryButton('category-mobile-move-up', 'Subir ' + nameInput.value, '↑');
+  const down = mobileCategoryButton('category-mobile-move-down', 'Bajar ' + nameInput.value, '↓');
+  const move = (direction) => {
+    handle.dispatchEvent(new KeyboardEvent('keydown', {
+      key: direction === 'up' ? 'ArrowUp' : 'ArrowDown',
+      bubbles: true,
+    }));
+    window.setTimeout(() => {
+      const targetRow = [...document.querySelectorAll('#eventCategoriesList .event-category-row')]
+        .find((item) => item.dataset.draftId === categoryId);
+      targetRow?.querySelector(direction === 'up' ? '.category-mobile-move-up' : '.category-mobile-move-down')?.focus();
+    }, 0);
+  };
+  up.addEventListener('click', () => move('up'));
+  down.addEventListener('click', () => move('down'));
 
-  const deleteLayer = document.createElement('div');
-  deleteLayer.className = 'category-delete-layer';
+  const remove = mobileCategoryButton('category-mobile-remove', 'Eliminar ' + nameInput.value, 'Eliminar categoría');
+  remove.disabled = nativeDelete.disabled;
 
-  const deleteButton = document.createElement('button');
-  deleteButton.type = 'button';
-  deleteButton.className = 'category-delete-action';
-  deleteButton.disabled = nativeDelete.disabled;
-  deleteButton.setAttribute('aria-label', `Eliminar ${row.querySelector('.event-category-name')?.value || 'categoría'}`);
-  deleteButton.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M9 7V5h6v2m-8 0 1 13h8l1-13M10 10v7m4-7v7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Eliminar</span>';
-  deleteLayer.appendChild(deleteButton);
+  const confirmation = document.createElement('div');
+  confirmation.className = 'category-mobile-confirm';
+  confirmation.hidden = true;
+  const question = document.createElement('p');
+  question.textContent = '¿Quitar esta categoría? Se aplicará cuando guardes los cambios.';
+  const confirm = mobileCategoryButton('category-mobile-confirm-yes', 'Confirmar eliminación', 'Sí, eliminar');
+  const cancel = mobileCategoryButton('category-mobile-confirm-cancel', 'Cancelar eliminación', 'Cancelar');
+  confirmation.append(question, confirm, cancel);
+  remove.addEventListener('click', () => {
+    confirmation.hidden = false;
+    confirm.focus();
+  });
+  cancel.addEventListener('click', () => {
+    confirmation.hidden = true;
+    remove.focus();
+  });
+  confirm.addEventListener('click', () => nativeDelete.click());
 
-  const content = document.createElement('div');
-  content.className = 'category-swipe-content';
-  content.append(fields, handle, nativeDelete);
-  row.replaceChildren(deleteLayer, content);
+  const reorderLabel = document.createElement('span');
+  reorderLabel.className = 'category-mobile-reorder-label';
+  reorderLabel.textContent = 'Orden';
+  controls.append(reorderLabel, up, down, handle, remove, nativeDelete);
+  nativeDelete.hidden = true;
 
-  nativeDelete.classList.add('category-native-delete');
-  nativeDelete.tabIndex = -1;
-  nativeDelete.setAttribute('aria-hidden', 'true');
+  details.append(help, fields, controls, confirmation);
+  row.replaceChildren(summary, details);
 
-  const nameInput = row.querySelector('.event-category-name');
-  if (nameInput) {
-    nameInput.addEventListener('input', () => {
-      deleteButton.setAttribute('aria-label', `Eliminar ${nameInput.value || 'categoría'}`);
-    });
-  }
+  nameInput.addEventListener('input', () => {
+    const label = nameInput.value.trim() || 'Sin nombre';
+    title.textContent = label;
+    summary.setAttribute('aria-label', 'Editar categoría ' + label);
+    up.setAttribute('aria-label', 'Subir ' + label);
+    down.setAttribute('aria-label', 'Bajar ' + label);
+    remove.setAttribute('aria-label', 'Eliminar ' + label);
+  });
 
-  bindSwipe(row, content, nativeDelete, deleteButton);
+  const setExpanded = (expanded) => {
+    for (const item of document.querySelectorAll('#eventCategoriesList .event-category-mobile-row')) {
+      const active = expanded && item === row;
+      item.querySelector('.category-mobile-details').hidden = !active;
+      item.querySelector('.category-mobile-summary').setAttribute('aria-expanded', String(active));
+      item.classList.toggle('is-expanded', active);
+    }
+    expandedCategoryId = expanded ? categoryId : null;
+  };
+  const initiallyExpanded = expandedCategoryId === categoryId || row.contains(document.activeElement);
+  details.hidden = !initiallyExpanded;
+  summary.setAttribute('aria-expanded', String(initiallyExpanded));
+  row.classList.toggle('is-expanded', initiallyExpanded);
+  summary.addEventListener('click', () => setExpanded(summary.getAttribute('aria-expanded') !== 'true'));
+  if (initiallyExpanded) expandedCategoryId = categoryId;
+  up.disabled = !row.previousElementSibling;
+  down.disabled = !row.nextElementSibling;
 }
 
 function enhanceRows() {
-  document.querySelectorAll('.event-category-row').forEach(enhanceRow);
+  document.querySelectorAll('#eventCategoriesList .event-category-row').forEach(enhanceRow);
 }
 
 function initialize() {
+  const list = document.getElementById('eventCategoriesList');
+  if (!list) return;
   enhanceRows();
-
   const observer = new MutationObserver(enhanceRows);
-  observer.observe(document.body, { childList: true, subtree: true });
-
-  document.addEventListener('pointerdown', (event) => {
-    if (!event.target.closest('.event-category-compact-row')) closeOpenRows();
-  }, { capture: true });
+  observer.observe(list, { childList: true });
 }
 
 if (document.readyState === 'loading') {

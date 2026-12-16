@@ -54,21 +54,31 @@ test('el endpoint mensual se mantiene separado de la lista normal', () => {
   assert.match(server, /listCalendarEvents\(accessToken, timeZone\)/);
 });
 
-test('las categorías son compactas, sin fondo gris de color y conservan swipe', () => {
+test('el editor móvil de categorías usa secciones expandibles y acciones explícitas', () => {
   const ui = read('public/js/category-gestures-ui.js');
-  const baseUi = read('public/js/event-categories-ui.js');
   const css = read('public/category-gestures.css');
+  const baseUi = read('public/js/event-categories-ui.js');
+  assert.match(ui, /category-mobile-summary/);
+  assert.match(ui, /category-mobile-details/);
+  assert.match(ui, /category-mobile-confirm/);
+  assert.match(ui, /Confirmar eliminación/);
   assert.match(ui, /Arrastra para reordenar la categoría/);
-  assert.match(read('public/index.html'), /data-app-style href="\/category-gestures\.css"/);
-  assert.doesNotMatch(ui, /createElement\('link'\)/);
-  assert.match(ui, /M5 8h14M5 12h14M5 16h14/);
-  assert.match(ui, /SWIPE_DELETE_MIN/);
-  assert.match(ui, /Eliminar/);
-  assert.match(baseUi, /const placeAtPointer = \(clientY\) =>/);
-  assert.match(baseUi, /getBoundingClientRect\(\)/);
-  assert.match(baseUi, /state\.draft\.splice\(insertionIndex, 0, item\)/);
-  assert.match(css, /\.category-swipe-content\s*\{[\s\S]*min-height:\s*52px/);
-  assert.match(css, /\.event-category-compact-row \.event-category-color-trigger,[\s\S]*background:\s*transparent/);
-  assert.match(css, /\.event-category-compact-row \.event-category-name,[\s\S]*min-height:\s*38px/);
-  assert.match(css, /touch-action:\s*pan-y/);
+  assert.match(ui, /row.classList.contains\('event-category-desktop-row'\)/);
+  assert.match(baseUi, /has-unsaved-categories/);
+  assert.match(css, /\.category-mobile-details\[hidden\]/);
+  assert.match(css, /\.category-mobile-summary/);
+  assert.doesNotMatch(ui, /SWIPE_DELETE_MIN/);
+});
+
+test('inicio móvil permite cambiar entre crear y agenda sin ocultar el editor en escritorio', () => {
+  const html = read('public/index.html');
+  const js = read('public/js/mobile-home.js');
+  const css = read('public/mobile-experience.css');
+  assert.match(html, /data-mobile-pane="create"/);
+  assert.match(html, /data-mobile-pane="events"/);
+  assert.match(html, /href="\/mobile-experience\.css"/);
+  assert.match(js, /aria-pressed/);
+  assert.match(js, /\.inert = mobile/);
+  assert.match(css, /body\[data-mobile-pane="events"\] \.composer-card/);
+  assert.match(css, /body:not\(\[data-mobile-pane="events"\]\) \.events-card/);
 });
