@@ -41,8 +41,12 @@ function createSection() {
   section.innerHTML = `
     <div class="event-categories-heading">
       <div class="event-categories-heading-copy">
+        <button id="eventCategoriesBackButton" class="event-categories-back" type="button" aria-label="Volver al inicio">
+          <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Inicio
+        </button>
         <h2 id="eventCategoriesTitle">Categorías de eventos</h2>
-        <p class="event-categories-description">Personaliza los nombres y colores de tus categorías en Google Calendar.</p>
+        <p class="event-categories-description">Organiza tus eventos con categorías personalizadas. Sus colores se reflejan en Google Calendar.</p>
       </div>
       <span id="eventCategoriesStatus" class="event-categories-status">Verificando…</span>
     </div>
@@ -742,6 +746,7 @@ async function syncSession({ reloadPreferences = true } = {}) {
 }
 
 function bindEvents() {
+  $('eventCategoriesBackButton')?.addEventListener('click', () => document.querySelector('#appSidebar [data-nav="home"]')?.click());
   $('eventCategoriesAddButton')?.addEventListener('click', addDraftCategory);
   $('eventCategoriesDiscardButton')?.addEventListener('click', discardChanges);
   $('eventCategoriesRetryButton')?.addEventListener('click', async () => {

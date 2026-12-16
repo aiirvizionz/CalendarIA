@@ -23,6 +23,7 @@ function enhanceRow(row) {
   if (!fields || !handle || !nativeDelete || !nameInput || !colorButton) return;
 
   const categoryId = row.dataset.draftId;
+  const wasEditing = row.contains(document.activeElement);
   row.dataset.mobileCategoryEnhanced = 'true';
   row.classList.add('event-category-mobile-row');
 
@@ -129,7 +130,8 @@ function enhanceRow(row) {
     }
     expandedCategoryId = expanded ? categoryId : null;
   };
-  const initiallyExpanded = expandedCategoryId === categoryId || row.contains(document.activeElement);
+  const initiallyExpanded = expandedCategoryId === categoryId || wasEditing;
+  if (wasEditing) window.setTimeout(() => nameInput.focus(), 0);
   details.hidden = !initiallyExpanded;
   summary.setAttribute('aria-expanded', String(initiallyExpanded));
   row.classList.toggle('is-expanded', initiallyExpanded);

@@ -26,6 +26,8 @@ test('mobile categories are edited with a labelled accordion and confirmation be
   assert.match(ui, /category-mobile-details/);
   assert.match(ui, /nativeDelete\.click\(\)/);
   assert.match(ui, /Confirmar eliminación/);
+  assert.match(ui, /const wasEditing = row\.contains\(document\.activeElement\)/);
+  assert.match(read('public/js/event-categories-ui.js'), /eventCategoriesBackButton/);
   assert.match(css, /category-mobile-confirm\[hidden\]/);
   assert.match(css, /min-height: 44px/);
 });
