@@ -584,9 +584,9 @@ function closeColorPicker() {
   if (!picker || picker.classList.contains('is-hidden')) return;
   picker.classList.add('is-hidden');
   document.body.classList.remove('is-color-picker-open');
+  const previousCategoryId = state.colorEditingId;
   state.colorEditingId = '';
   const focusTarget = state.colorReturnFocus;
-  const previousCategoryId = state.colorEditingId;
   state.colorReturnFocus = null;
   window.setTimeout(() => {
     const restored = focusTarget?.isConnected ? focusTarget

@@ -5,7 +5,7 @@ let mobilePane = 'create';
 function setMobilePane(value, focusHeading = false) {
   mobilePane = value === 'events' ? 'events' : 'create';
   document.body.dataset.mobilePane = mobilePane;
-  document.querySelectorAll('[data-mobile-pane]').forEach((button) => {
+  document.querySelectorAll('.mobile-home-nav-button').forEach((button) => {
     const active = button.dataset.mobilePane === mobilePane;
     button.classList.toggle('is-active', active);
     button.setAttribute('aria-pressed', String(active));
@@ -17,7 +17,7 @@ function setMobilePane(value, focusHeading = false) {
   if (events) events.inert = mobile && mobilePane !== 'events';
   if (focusHeading && mobile) {
     const anchor = document.querySelector('.mobile-home-nav');
-    anchor?.scrollIntoView({ block: 'start', behavior: 'instant' });
+    anchor?.scrollIntoView({ block: 'start', behavior: 'auto' });
   }
 }
 
