@@ -148,10 +148,10 @@ html:where([data-calendar-theme="dark"]) { background: var(--bg); }
   background: #fffdfa;
   box-shadow: 0 0 0 3px rgba(17, 19, 22, 0.12);
 }
-:where(html[data-calendar-theme="dark"]) ::placeholder { color: #969391; }
+:where(html[data-calendar-theme="dark"]) ::placeholder { color: #62666d; opacity: 1; }
 :where(html[data-calendar-theme="dark"]) .field-meta,
 :where(html[data-calendar-theme="dark"]) .drop-description { color: #77767a; }
-:where(html[data-calendar-theme="dark"]) .divider { color: #858387; }
+:where(html[data-calendar-theme="dark"]) .divider { color: #5e6168; }
 :where(html[data-calendar-theme="dark"]) .divider::before,
 :where(html[data-calendar-theme="dark"]) .divider::after { background: rgba(20, 21, 24, 0.12); }
 :where(html[data-calendar-theme="dark"]) .choice span {
@@ -221,7 +221,7 @@ html:where([data-calendar-theme="dark"]) { background: var(--bg); }
   background: rgba(255, 255, 255, 0.2);
 }
 :where(html[data-calendar-theme="dark"]) .review-field-label {
-  color: #858388;
+  color: #565a61;
   font-size: 0.75rem;
 }
 :where(html[data-calendar-theme="dark"]) .review-control {

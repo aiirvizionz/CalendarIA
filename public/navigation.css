@@ -684,10 +684,15 @@ html[data-calendar-theme="light"] .event-edit-dialog { color-scheme:light; }
 }
 
 /* Public value and accessible keyboard navigation without changing authenticated layout. */
-.home-intro { grid-column:1/-1; margin:0; color:var(--text); }
+/* The intro is on the outer canvas, not on the light form cards.
+   Dark-mode --text deliberately remains dark for the cards. */
+.home-intro { grid-column:1/-1; margin:0; color:#181a1c; }
 .home-intro h1 { font-size:clamp(1.3rem,2.2vw,1.8rem); margin:0 0 6px; }
-.home-intro p { margin:0; line-height:1.5; }
-.home-intro a { color:inherit; text-decoration:underline; }
+.home-intro p { margin:0; line-height:1.5; color:#4c5057; }
+.home-intro a { color:#24272c; text-decoration:underline; text-underline-offset:3px; font-weight:600; }
+html[data-calendar-theme="dark"] .home-intro { color:#f3f1ee; }
+html[data-calendar-theme="dark"] .home-intro p { color:#bdbbb7; }
+html[data-calendar-theme="dark"] .home-intro a { color:#f3f1ee; }
 .is-authenticated .home-intro, .is-session-pending .home-intro { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
 @media (min-width:901px) {
   body:not(.is-authenticated):not(.is-session-pending):not(.is-categories-view) > .app-shell > .workspace { grid-template-rows:auto minmax(0,1fr); }

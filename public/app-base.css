@@ -237,7 +237,7 @@ textarea {
   line-height: 1.6;
 }
 
-::placeholder { color: #969391; }
+::placeholder { color: #62666d; opacity: 1; }
 
 .field-grid {
   display: grid;

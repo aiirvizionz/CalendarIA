@@ -1,11 +1,31 @@
+/* Footer sits directly on the page canvas; card-specific --text is not safe
+   to reuse here when the dark theme contains intentionally light cards. */
 .calendar-footer {
+  --footer-text: #50565e;
+  --footer-strong: #24272d;
+  --footer-border: rgba(24, 26, 28, 0.17);
+  --footer-hover-bg: rgba(24, 26, 28, 0.07);
+  --footer-hover-border: rgba(24, 26, 28, 0.13);
+  --footer-current-bg: #212328;
+  --footer-current-ink: #f8f6f2;
+  --footer-current-border: #212328;
   width: min(calc(100% - 40px), 1180px);
   margin: 42px auto 24px;
   padding: 20px 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.12);
-  color: #858890;
+  border-top: 1px solid var(--footer-border);
+  color: var(--footer-text);
   font-family: "DM Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
+}
+html[data-calendar-theme="dark"] .calendar-footer {
+  --footer-text: #b2b1ae;
+  --footer-strong: #f3f1ee;
+  --footer-border: rgba(255, 255, 255, 0.16);
+  --footer-hover-bg: rgba(255, 255, 255, 0.08);
+  --footer-hover-border: rgba(255, 255, 255, 0.14);
+  --footer-current-bg: #292b30;
+  --footer-current-ink: #f3f1ee;
+  --footer-current-border: rgba(255, 255, 255, 0.17);
 }
 
 .calendar-footer-inner {
@@ -20,7 +40,7 @@
   align-items: center;
   gap: 10px;
   width: fit-content;
-  color: #ddd9d3;
+  color: var(--footer-strong);
   font-weight: 700;
   letter-spacing: -0.02em;
   text-decoration: none;
@@ -48,29 +68,29 @@
   padding: 7px 10px;
   border: 1px solid transparent;
   border-radius: 9px;
-  color: #858890;
+  color: var(--footer-text);
   font-weight: 500;
   text-decoration: none;
   transition: color 150ms ease, background 150ms ease, border-color 150ms ease, transform 150ms ease;
 }
 
 .calendar-footer-link:hover {
-  color: #f3f1ee;
-  background: rgba(255, 255, 255, 0.05);
-  border-color: rgba(255, 255, 255, 0.08);
+  color: var(--footer-strong);
+  background: var(--footer-hover-bg);
+  border-color: var(--footer-hover-border);
   transform: translateY(-1px);
 }
 
 .calendar-footer-link[aria-current="page"] {
-  color: #e7e3dd;
-  background: rgba(255, 255, 255, 0.055);
-  border-color: rgba(255, 255, 255, 0.09);
+  color: var(--footer-current-ink);
+  background: var(--footer-current-bg);
+  border-color: var(--footer-current-border);
 }
 
 .calendar-footer-copy {
   margin: 0;
   text-align: right;
-  color: #858890;
+  color: var(--footer-text);
 }
 
 @media (max-width: 760px) {
