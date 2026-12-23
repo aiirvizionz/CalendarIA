@@ -6,7 +6,8 @@
   }
   .site-header > .mobile-home-nav {
     display: grid;
-    flex: 0 1 290px;
+    flex: 0 1 132px;
+    max-width: 132px;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 2px;
     width: 100%;
@@ -29,16 +30,13 @@
     border-radius: 10px;
     background: transparent;
     color: var(--mobile-switch-text, #d4d0cc);
-    font: inherit;
-    font-size: .76rem;
-    font-weight: 650;
-    white-space: nowrap;
     cursor: pointer;
     transition: color 140ms ease, background 140ms ease;
   }
+  .mobile-home-nav-button > span { display: none; }
   .mobile-home-nav-button svg {
-    width: 16px;
-    height: 16px;
+    width: 22px;
+    height: 22px;
     flex: none;
   }
   .mobile-home-nav-button.is-active {
@@ -103,18 +101,63 @@
     border-radius: 12px;
   }
   .events-heading-actions .count-badge { min-height: 34px; min-width: 34px; display: grid; place-items: center; }
-  .events-calendar-toolbar { grid-template-columns: 44px minmax(0,1fr) 44px; gap: 4px; padding: 9px; }
+  .events-heading { gap: 8px; }
+  .events-card > .events-list, .events-card > .events-calendar-view { margin-top: 12px; }
+  .toast-region { bottom: calc(10px + env(safe-area-inset-bottom)) !important; }
+}
+/* The agenda can also be narrow in a two-column desktop workspace. */
+.events-list, .events-calendar-view { container: agenda / inline-size; }
+@container agenda (max-width: 900px) {
+  .events-calendar-shell { overflow: clip; }
+  .events-calendar-toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: #faf9f6;
+    grid-template-columns: 44px minmax(0,1fr) 44px;
+    gap: 4px;
+    padding: 6px;
+  }
   .events-calendar-nav { width: 44px; height: 44px; }
-  .events-calendar-month { font-size: clamp(.78rem, 3.5vw, .94rem); }
+  .events-calendar-month { font-size: clamp(.78rem, 4.2cqw, .94rem); }
   .events-calendar-grid { padding-inline: 6px; gap: 2px; }
-  .events-calendar-weekdays { padding-inline: 6px; font-size: .64rem; }
-  .events-calendar-day { min-width: 0; min-height: 36px; border-radius: 10px; }
+  .events-calendar-weekdays { padding-inline: 6px; font-size: .64rem; gap: 2px; }
+  .events-calendar-day { width: 100%; aspect-ratio: auto; height: clamp(36px, 12cqw, 48px); min-width: 0; min-height: 36px; border-radius: 10px; }
   .events-calendar-day:focus-visible { outline: 2px solid #151719; outline-offset: -2px; }
   .events-calendar-day-events { gap: 9px; }
-  .events-calendar-day-event { min-height: 56px; }
-  .event-card { min-width: 0; }
-  .event-actions .icon-button { min-width: 40px; min-height: 40px; }
-  .toast-region { bottom: calc(10px + env(safe-area-inset-bottom)) !important; }
+  .events-calendar-day-event {
+    grid-template-columns: 4px minmax(0, 1fr) auto;
+    align-items: center;
+    padding: 8px 10px;
+    overflow-wrap: anywhere;
+  }
+  .events-calendar-day-event-accent { align-self: stretch; }
+  .events-calendar-day-event .edit-event, .event-actions .icon-button {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+  }
+
+  /* Give the title and details both columns above the badge and actions. */
+  .event-card {
+    display: grid;
+    grid-template-columns: 4px minmax(0, 1fr) auto;
+    gap: 4px 8px;
+    padding: 10px;
+    min-width: 0;
+  }
+  .event-accent { grid-area: 1 / 1 / 5 / 2; }
+  .event-content, .event-topline { display: contents; }
+  .event-title, .event-date, .event-meta {
+    grid-column: 2 / -1;
+    margin: 0;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+  .event-meta { gap: 2px 8px; }
+  .event-meta span:empty { display: none; }
+  .event-card .sync-badge { grid-area: 4 / 2; place-self: center start; }
+  .event-card .event-actions { grid-area: 4 / 3; gap: 4px; }
 }
 @media (max-width: 767px) {
   .site-header {
@@ -136,7 +179,6 @@
   .site-header > .mobile-home-nav {
     grid-column: 2;
     width: 100%;
-    max-width: 280px;
   }
   .site-header > .account-area {
     grid-column: 3;
@@ -147,21 +189,11 @@
   .site-header #userName { display: none !important; }
   .site-header #userChip { flex: none; }
   body.is-categories-view .site-header > .account-area { grid-column: 3; }
-  /* A text sign-in control needs more room than an authenticated avatar. */
-  body:not(.is-authenticated) .site-header > .mobile-home-nav .mobile-home-label-extra {
-    display: none;
-  }
 }
 @media (max-width: 390px) {
   .site-header { column-gap: 6px !important; }
-  .mobile-home-nav-button { font-size: .74rem; gap: 4px; }
-  .mobile-home-label-extra { display: none; }
   .events-card .events-heading-actions { width: 100%; justify-content: flex-start; }
-  .events-calendar-day { font-size: .68rem; min-height: 34px; }
   .choice-grid-categories .choice span, .choice-grid-reminders .choice span { padding-inline: 10px !important; }
-}
-@media (max-width: 350px) {
-  body:not(.is-authenticated) .mobile-home-nav-button svg { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .mobile-home-nav-button { transition: none; }
