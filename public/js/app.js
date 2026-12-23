@@ -1,3 +1,7 @@
+import { prefs } from './preferences.js';
+import { initHome } from './home-polish.js';
+import { initExperience } from './experience.js';
+import { initAssistant } from './assistant.js';
 import { registerAgendaCards } from './events-view-ui.js';
 import {
   analyzeEvent,
@@ -171,7 +175,7 @@ function formatGoogleEventDate(event) {
         day: 'numeric',
         month: 'short',
         year: 'numeric',
-        hour: '2-digit',
+        hour12: prefs.hour12, hour: '2-digit',
         minute: '2-digit',
       }).format(parsed);
     }
@@ -341,6 +345,10 @@ function googleReminderText(event) {
 
 function renderEvents() {
   const items = agendaItems();
+  window.dispatchEvent(new CustomEvent('calendaria:agenda-data',{detail:{
+    events:items, user:state.session.user, authenticated:state.session.authenticated,
+    loading:state.eventsLoading, ready:state.calendarEventsLoaded, error:Boolean(state.eventsError)
+  }}));
   const list = $('eventsList');
   list.replaceChildren();
   $('eventCount').textContent = String(items.length);
@@ -666,7 +674,7 @@ async function runAnalysis(input, button = null) {
   if (button) setButtonBusy(button, true, 'Analizando…');
   try {
     const result = await analyzeEvent(input);
-    showReview(result.event);
+    showReview(input.text ? assistant.apply(result.event,input.text) : result.event);
   } catch (error) {
     showToast(errorMessage(error), 'error');
   } finally {
@@ -743,6 +751,7 @@ function bindComposer() {
   });
 }
 
+let assistant;
 function bindEvents() {
   window.addEventListener('calendaria:event-edited', () => {
     void refreshGoogleEvents({ silent: true });
@@ -835,6 +844,7 @@ function bindEvents() {
       showToast('Escribe un evento o agrega una imagen', 'error');
       return;
     }
+    if (!state.image && await assistant.answer(text)) return;
     await runAnalysis({
       text,
       image: state.image ? { mimeType: state.image.mimeType, data: state.image.data } : undefined,
@@ -864,7 +874,7 @@ function bindEvents() {
       await saveEvent(reviewed);
       state.pendingEvent = null;
       $('aiText').value = '';
-      $('aiCharacterCount').textContent = '0/3000';
+      $('aiText').dispatchEvent(new Event('input'));
       clearImage();
       setActiveTab(state.activeTab);
     } catch (error) {
@@ -881,6 +891,10 @@ async function initialize() {
   $('manualDate').value = localDateValue();
   bindComposer();
   registerAgendaCards(appendAgendaCards);
+  initHome();
+  initExperience(setActiveTab);
+  assistant = initAssistant(() => state.session, agendaItems);
+  window.addEventListener('calendaria:preferences', renderEvents);
   bindEvents();
   window.addEventListener('calendaria:event-created',event=>{if(state.session.authenticated)trackCreated(event.detail);});
   window.addEventListener('calendaria:session-expired', () => {

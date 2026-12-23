@@ -76,7 +76,7 @@ function populate(event) {
   $('editReminderSummary').textContent=event.useDefaultReminders?'Avisos predeterminados de Google':event.reminders.length?event.reminders.map(r=>(r.method==='email'?'Correo':'Notificación')+' · '+r.minutes+' min antes').join(' · '):'Sin avisos';
   $('editScope').textContent=(event.recurring?'Solo se modificará esta ocurrencia, no toda la serie. ':'Los cambios se guardarán directamente en Google Calendar. ')+(event.hasGuests?'Google puede enviar notificaciones a los invitados.':'');
 }
-export async function openEventEditor(id,trigger) {
+export async function openEventEditor(id,trigger,suggestion=null) {
   if(!id)return;
   init();
   if(dialog.open)return;
@@ -99,6 +99,14 @@ export async function openEventEditor(id,trigger) {
     if(token!==generation)return;
     active.event=result.event;
     populate(result.event);
+    if (suggestion) {
+      const {start,end,allDay}=result.event;
+      const target=(suggestion.date || start.slice(0,10))+(allDay?'':'T'+(suggestion.time||start.slice(11,16)));
+      const stamp=v=>Date.parse(v+(allDay?'T00:00Z':'Z'));
+      $('editStart').value=target;
+      const nextEnd=new Date(stamp(target)+stamp(end)-stamp(start)).toISOString();
+      $('editEnd').value=allDay?shiftDate(nextEnd.slice(0,10),-1):nextEnd.slice(0,16);
+    }
     $('editFields').disabled=false;
     $('editSave').disabled=false;
     status('');
@@ -134,6 +142,21 @@ async function save(event) {
   $('editFields').disabled=true; $('editSave').disabled=true; $('editCancel').disabled=true; $('editClose').disabled=true;
   status('Guardando cambios…');
   try {
+    if(payload.start || payload.end){
+      const {confirmAvailability}=await import('./availability.js');
+      const start=payload.start||original.start, end=payload.end||original.end;
+      const stamp=v=>Date.parse(v+(original.allDay?'T00:00Z':'Z'));
+      const durationMinutes=(stamp(end)-stamp(start))/60000;
+      if(!(durationMinutes>0))throw Error('El fin debe ser posterior al inicio.');
+      const check={title:payload.title||original.title,date:start.slice(0,10),time:start.slice(11,16),allDay:original.allDay,durationMinutes,timeZone:original.timeZone};
+      const approved=await confirmAvailability({...check},original.id);
+      if(!approved)throw Error('Ajusta el horario antes de guardar.');
+      if(!original.allDay && (approved.time!==check.time || approved.date!==check.date)){
+        payload.start=approved.date+'T'+approved.time;
+        payload.end=new Date(stamp(payload.start)+durationMinutes*60000).toISOString().slice(0,16);
+      }
+    }
+    if(token!==generation)return;
     await updateGoogleEvent(original.id,payload);
     if(token!==generation)return;
     active.saving=false;

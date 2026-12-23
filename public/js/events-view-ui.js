@@ -1,3 +1,6 @@
+import { prefs } from './preferences.js';
+import { installAgendaGestures } from './agenda-gestures.js';
+import { renderInsights } from './agenda-insights.js';
 import { GOOGLE_COLOR_HEX as GOOGLE_EVENT_COLORS } from './google-colors.mjs';
 
 const state = {
@@ -41,7 +44,7 @@ function eventTimeLabel(event) {
   if (event?.startDate && !event?.startDateTime) return 'Todo el día';
   const parsed = new Date(event?.startDateTime || '');
   if (Number.isNaN(parsed.getTime())) return '';
-  return new Intl.DateTimeFormat('es-MX', { hour: '2-digit', minute: '2-digit' }).format(parsed);
+  return new Intl.DateTimeFormat('es-MX', { hour: '2-digit', minute: '2-digit', hour12: prefs.hour12 }).format(parsed);
 }
 
 function currentMonthEvents() {
@@ -49,7 +52,7 @@ function currentMonthEvents() {
 }
 
 let appendCards;
-let weekStart = monday(new Date());
+let weekStart = firstDayOfWeek(new Date());
 let selectedDay = '';
 let weekVersion = 0;
 
@@ -61,8 +64,77 @@ function offsetDay(date, days) {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days, 12);
 }
 
-function monday(date) {
-  return offsetDay(date, -((date.getDay() + 6) % 7));
+function firstDayOfWeek(date) {
+  return offsetDay(date, -((date.getDay() + 7 - prefs.weekStart) % 7));
+}
+
+function weeklyMode() {
+  return ['week', 'timeline', 'summary'].includes(state.mode);
+}
+
+export async function agendaForDay(date) {
+  const key = ymd(date);
+  const events = await loadMonth(date);
+  return events.filter(event => intersectsDay(event, key));
+}
+
+function intersectsDay(event, key) {
+  const start = eventDateKey(event);
+  if (!start || start > key) return false;
+  if (start === key) return true;
+  // Google all-day end dates are exclusive. Timed events ending at midnight
+  // likewise do not count as occurring on the following day.
+  if (event.endDate) return event.endDate > key;
+  return Date.parse(event.endDateTime) > Date.parse(key + 'T00:00:00');
+}
+
+let lastTap;
+function dateAction(key, event, select) {
+  // Re-rendering replaces the day button, so compare the date instead of DOM identity.
+  const now = performance.now();
+  if (event.detail && lastTap?.key === key && now - lastTap.at < 350) {
+    lastTap = null;
+    createAt(key);
+  } else {
+    lastTap = event.detail ? { key, at: now } : null;
+    select();
+  }
+}
+
+function createAt(key) {
+  window.dispatchEvent(new CustomEvent('calendaria:create-date', { detail: key }));
+}
+
+function createDateButton(date) {
+  const create = document.createElement('button');
+  create.type = 'button';
+  create.className = 'create-at-date';
+  create.textContent = '+ Crear el ' + new Date(date + 'T12:00:00').toLocaleDateString('es-MX', {day:'numeric', month:'long'});
+  create.onclick = () => createAt(date);
+  return create;
+}
+
+function updateTimelineClock() {
+  if (state.mode !== 'timeline') return;
+  const list = $('weekItems');
+  const now = new Date();
+  const heading = list.querySelector('[data-date="' + ymd(now) + '"]');
+  let marker = list.querySelector('.time-marker');
+  const rows = list.querySelectorAll('details');
+  for (const row of rows) {
+    row.classList.toggle('time-past', Number(row.dataset.end) <= now.getTime());
+  }
+  if (!heading) return marker?.remove();
+  if (!marker) {
+    marker = document.createElement('div');
+    marker.className = 'time-marker';
+  }
+  marker.textContent = eventTimeLabel({ startDateTime: now }) + ' · Ahora';
+  let previous = heading;
+  for (const row of rows) {
+    if (row.dataset.date === ymd(now) && !(Number(row.dataset.start) > now.getTime())) previous = row;
+  }
+  if (previous.nextElementSibling !== marker) previous.after(marker);
 }
 
 function installWeek(switcher, calendarView) {
@@ -74,6 +146,10 @@ function installWeek(switcher, calendarView) {
   toggle.title = 'Semana';
   toggle.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18M9 10v11M15 10v11"/></svg>';
   switcher.prepend(toggle);
+  switcher.insertAdjacentHTML('beforeend', `
+    <button type="button" class="icon-button events-view-button" data-events-view="summary" aria-label="Resumen semanal" title="Resumen semanal">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 19v-5m7 5V5m7 14V9"/></svg>
+    </button>`);
   const view = document.createElement('section');
   view.id = 'weekView';
   view.setAttribute('aria-label', 'Agenda semanal');
@@ -88,15 +164,22 @@ function installWeek(switcher, calendarView) {
     </div>
     <div class="week-actions">
       <button type="button" id="allWeek">Toda la semana</button>
+      <button type="button" id="timelineToggle" data-events-view="timeline" aria-label="Línea de tiempo">Cronología</button>
       <button type="button" id="weekToday">Hoy</button>
     </div>
     <div id="weekItems" class="events-list" aria-live="polite"></div>`;
   calendarView.before(view);
   function move(weeks) {
-    weekStart = monday(weeks ? offsetDay(weekStart, weeks * 7) : new Date());
+    weekStart = firstDayOfWeek(weeks ? offsetDay(weekStart, weeks * 7) : new Date());
     selectedDay = weeks ? '' : ymd(new Date());
     renderWeek();
+    if (weeks && document.documentElement.dataset.motion !== 'off' &&
+        !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      $('weekDays').animate([{ opacity: .2, transform: 'translateX(' + weeks * 16 + 'px)' },
+        { opacity: 1, transform: 'none' }], { duration: 200, easing: 'ease-out' });
+    }
   }
+  $('timelineToggle').onclick = () => showAgenda(state.mode === 'timeline' ? 'week' : 'timeline');
   $('previousWeek').onclick = () => move(-1);
   $('nextWeek').onclick = () => move(1);
   $('weekToday').onclick = () => move(0);
@@ -114,8 +197,14 @@ function installWeek(switcher, calendarView) {
 }
 
 async function renderWeek() {
-  if (state.mode !== 'week') return;
+  if (!weeklyMode()) return;
   const version = ++weekVersion;
+  const report = state.mode === 'summary';
+  const timeline = state.mode === 'timeline';
+  $('weekDays').hidden = report;
+  $('allWeek').hidden = report;
+  $('timelineToggle').hidden = report;
+  $('weekToday').textContent = report ? 'Esta semana' : 'Hoy';
   const days = Array.from({ length: 7 }, (_, i) => offsetDay(weekStart, i));
   const label = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', year: 'numeric' });
   $('weekRange').textContent = label.formatRange(days[0], days[6]);
@@ -124,23 +213,27 @@ async function renderWeek() {
   list.scrollTop = 0;
   const focusKey = document.activeElement?.dataset.weekDay;
   const today = ymd(new Date());
-  const buttons = days.map((date, index) => {
+  const buttons = days.map(date => {
     const key = ymd(date);
     const button = document.createElement('button');
     button.type = 'button';
     button.dataset.weekDay = key;
     button.setAttribute('aria-label', date.toLocaleDateString('es-MX', { dateStyle: 'full' }));
     button.setAttribute('aria-pressed', String(selectedDay === key));
+    button.title = 'Doble toque para crear un evento';
     if (today === key) button.setAttribute('aria-current', 'date');
-    button.innerHTML = '<small>' + 'LMXJVSD'[index] + '</small>' + date.getDate();
-    button.onclick = () => { selectedDay = selectedDay === key ? '' : key; renderWeek(); };
+    button.innerHTML = '<small>' + 'DLMXJVS'[date.getDay()] + '</small>' + date.getDate();
+    button.onclick = event => dateAction(key, event, () => {
+      selectedDay = selectedDay === key ? '' : key;
+      renderWeek();
+    });
     return button;
   });
   $('weekDays').replaceChildren(...buttons);
   buttons.find(button => button.dataset.weekDay === focusKey)?.focus({ preventScroll: true });
   function message(text) {
     const copy = document.createElement('p');
-    copy.className = 'week-message';
+    copy.className = text.startsWith('Cargando') ? 'week-message week-skeleton' : 'week-message';
     copy.textContent = text;
     list.replaceChildren(copy);
   }
@@ -151,23 +244,37 @@ async function renderWeek() {
   try {
     await Promise.all([...months.values()].map(day => loadMonth(day)));
   } catch {
-    if (version === weekVersion && state.mode === 'week') message('No se pudo cargar la semana. Pulsa Actualizar para reintentar.');
+    if (version === weekVersion && weeklyMode()) message('No se pudo cargar la semana. Pulsa Actualizar para reintentar.');
     return;
   }
-  if (version !== weekVersion || state.mode !== 'week') return;
-  const grouped = new Map([...months.keys()].map(key => [key, eventsByDate(state.monthCache.get(key) || [])]));
+  if (version !== weekVersion || !weeklyMode()) return;
+  const byDay = days.map(day => {
+    const key = ymd(day);
+    return (state.monthCache.get(monthKey(day)) || []).filter(event => intersectsDay(event, key));
+  });
   list.replaceChildren();
+  if (report) {
+    const events = new Map(byDay.flat().map(event => [event.id, event]));
+    renderInsights(list, days, [...events.values()], GOOGLE_EVENT_COLORS);
+    return;
+  }
   days.forEach((day, i) => {
     const key = ymd(day);
-    const items = grouped.get(monthKey(day)).get(key) || [];
-    if (!items.length) return;
-    buttons[i].classList.add('has-events');
+    const items = byDay[i];
+    if (items.length) buttons[i].classList.add('has-events');
+    else if (!timeline || key !== today) return;
     if (selectedDay && selectedDay !== key) return;
     const heading = document.createElement('h3');
     heading.textContent = day.toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'short' });
+    heading.dataset.date = key;
     list.append(heading);
     for (const event of items) {
       const details = document.createElement('details');
+      if (timeline) {
+        details.dataset.date = key;
+        details.dataset.start = Date.parse(event.startDateTime);
+        details.dataset.end = Date.parse(event.endDateTime || (event.endDate ? event.endDate + 'T00:00:00' : ''));
+      }
       const summary = document.createElement('summary');
       const accent = document.createElement('span');
       accent.className = 'event-accent';
@@ -175,7 +282,12 @@ async function renderWeek() {
       const title = document.createElement('strong');
       title.textContent = event.title || 'Sin título';
       const time = document.createElement('time');
-      time.textContent = eventTimeLabel(event);
+      const continues = event.startDateTime && eventDateKey(event) < key;
+      time.textContent = continues ? 'Continúa' : eventTimeLabel(event);
+      if (timeline && event.endDateTime) {
+        const end = new Date(event.endDateTime);
+        time.textContent += ymd(end) > key ? ' – medianoche' : ' – ' + eventTimeLabel({ startDateTime: end });
+      }
       const row = document.createElement('span');
       row.className = 'week-content';
       row.append(accent, title, time);
@@ -185,14 +297,16 @@ async function renderWeek() {
       list.append(details);
     }
   });
+  if (timeline) updateTimelineClock();
   if (!list.childElementCount) message(selectedDay ? 'No tienes eventos este día.' : 'No tienes eventos esta semana.');
+  if (selectedDay) list.append(createDateButton(selectedDay));
 }
 
 function invalidateAgenda() {
   state.accountGeneration++;
   state.monthRequests.clear();
   state.monthCache.clear();
-  if (state.mode === 'week') void renderWeek();
+  if (weeklyMode()) void renderWeek();
   else scheduleReload(100);
 }
 
@@ -234,11 +348,18 @@ function injectUI() {
     <div id="eventsCalendarDayEvents" class="events-calendar-day-events"></div>`;
   eventsCard.appendChild(calendarView);
   installWeek(switcher, calendarView);
+  installAgendaGestures(eventsCard);
+  window.setInterval(updateTimelineClock, 60000);
+  window.addEventListener('calendaria:preferences', () => {
+    weekStart = firstDayOfWeek(selectedDay ? new Date(selectedDay + 'T12:00:00') : offsetDay(weekStart, 3));
+    if (weeklyMode()) void renderWeek();
+    if (state.mode === 'calendar') renderCalendar();
+  });
 
   switcher.addEventListener('click', (event) => {
     const button = event.target.closest('[data-events-view]');
     if (!button) return;
-    setMode(button.dataset.eventsView);
+    showAgenda(button.dataset.eventsView);
   });
 
   $('eventsCalendarPrev').addEventListener('click', () => moveMonth(-1));
@@ -253,11 +374,13 @@ function injectUI() {
     if (key === state.accountKey) return;
     weekVersion++;
     selectedDay = '';
-    weekStart = monday(new Date());
+    weekStart = firstDayOfWeek(new Date());
     $('weekItems').replaceChildren();
+    $('eventsCalendarDayEvents').replaceChildren();
+    $('eventsCalendarGrid').replaceChildren();
     state.accountKey = key; state.accountGeneration++;
     state.monthCache.clear(); state.monthRequests.clear(); state.selectedDate = '';
-    if (state.mode === 'week') void renderWeek();
+    if (weeklyMode()) void renderWeek();
     if (state.mode === 'calendar') renderCalendar();
     state.preloadStarted = false;
     if (key && state.mode === 'calendar') preloadCalendar();
@@ -270,7 +393,7 @@ function injectUI() {
   for (const name of ['calendar-changed', 'event-edited']) {
     window.addEventListener('calendaria:' + name, invalidateAgenda);
   }
-  setMode('week');
+  showAgenda('week');
 
   const observer = new MutationObserver(() => {
     if (state.mode === 'calendar' && state.accountKey && state.preloadStarted) scheduleReload(700);
@@ -278,14 +401,18 @@ function injectUI() {
   observer.observe(eventsList, { childList: true, subtree: true });
 }
 
-function setMode(mode) {
-  if (!['week', 'list', 'calendar'].includes(mode)) return;
+export function showAgenda(mode) {
+  if (!['week', 'list', 'calendar', 'timeline', 'summary'].includes(mode)) return;
+  weekVersion++;
+  if (mode === 'summary' || state.mode === 'summary') selectedDay = '';
   state.mode = mode;
   $('mobileEvents').dataset.view = mode;
-  $('weekView').classList.toggle('is-hidden', mode !== 'week');
-  if (mode === 'week') void renderWeek();
+  $('weekView').classList.toggle('is-hidden', !weeklyMode());
+  $('eventsTitle').textContent = mode === 'summary' ? 'Resumen semanal' : 'Mi agenda';
+  window.dispatchEvent(new CustomEvent('calendaria:agenda-mode', { detail: mode }));
+  if (weeklyMode()) void renderWeek();
   document.querySelectorAll('[data-events-view]').forEach((button) => {
-    const active = button.dataset.eventsView === mode;
+    const active = button.dataset.eventsView === mode || (mode === 'timeline' && button.dataset.eventsView === 'week');
     button.classList.toggle('is-active', active);
     button.setAttribute('aria-pressed', String(active));
   });
@@ -316,6 +443,7 @@ function moveMonth(delta) {
   state.month = next;
   state.selectedDate = '';
 
+  $('eventsCalendarDayEvents').replaceChildren();
   const key = monthKey(next);
   if (state.monthCache.has(key)) renderCalendar();
   else void loadMonth(next, { showLoading: true }).catch(() => {});
@@ -348,9 +476,9 @@ async function loadMonth(date, { force = false, showLoading = false } = {}) {
   if (!state.accountKey) { if (showLoading) renderLoadError(); return []; }
   const key = monthKey(date);
   const accountGeneration = state.accountGeneration;
+  if (showLoading && !state.monthCache.has(key)) renderLoading();
   if (state.monthRequests.has(key)) return state.monthRequests.get(key);
   if (!force && state.monthCache.has(key)) return state.monthCache.get(key);
-  if (showLoading && !state.monthCache.has(key)) renderLoading();
 
   const request = (async () => {
     try {
@@ -408,7 +536,11 @@ function renderCalendar() {
   monthLabel.textContent = new Intl.DateTimeFormat('es-MX', { month: 'long', year: 'numeric' }).format(state.month);
 
   const grouped = eventsByDate(currentMonthEvents());
-  const firstWeekday = state.month.getDay();
+  const weekdays = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
+  document.querySelectorAll('.events-calendar-weekdays span').forEach((el, i) => {
+    el.textContent = weekdays[(i + prefs.weekStart) % 7];
+  });
+  const firstWeekday = (state.month.getDay() + 7 - prefs.weekStart) % 7;
   const gridStart = new Date(state.month.getFullYear(), state.month.getMonth(), 1 - firstWeekday);
   const todayKey = ymd(new Date());
   grid.replaceChildren();
@@ -424,7 +556,9 @@ function renderCalendar() {
     button.classList.toggle('is-today', key === todayKey);
     button.classList.toggle('has-events', dayEvents.length > 0);
     button.classList.toggle('is-selected', key === state.selectedDate);
-    button.disabled = dayEvents.length === 0;
+    button.dataset.day = key;
+    button.title = 'Doble toque para crear un evento';
+    button.setAttribute('aria-pressed', String(key === state.selectedDate));
     button.setAttribute('aria-label', dayEvents.length
       ? `${date.getDate()} de ${new Intl.DateTimeFormat('es-MX', { month: 'long' }).format(date)}, ${dayEvents.length} evento${dayEvents.length === 1 ? '' : 's'}`
       : `${date.getDate()} de ${new Intl.DateTimeFormat('es-MX', { month: 'long' }).format(date)}`);
@@ -449,11 +583,12 @@ function renderCalendar() {
         count.textContent = String(dayEvents.length);
         button.appendChild(count);
       }
-      button.addEventListener('click', () => {
-        state.selectedDate = key;
-        renderCalendar();
-      });
     }
+    button.onclick = event => dateAction(key, event, () => {
+      state.selectedDate = key;
+      renderCalendar();
+      grid.querySelector('[data-day="' + key + '"]')?.focus({ preventScroll: true });
+    });
     grid.appendChild(button);
   }
 
@@ -464,6 +599,7 @@ function renderSelectedDay(events) {
   const container = $('eventsCalendarDayEvents');
   if (!container) return;
   container.replaceChildren();
+  if (state.selectedDate) container.append(createDateButton(state.selectedDate));
   for (const event of events) {
     const item = document.createElement('div');
     item.className = 'events-calendar-day-event';

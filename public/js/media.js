@@ -169,8 +169,18 @@ export async function startAudioCapture() {
   const recorder = new AudioWorkletNode(audioContext, 'pcm-recorder');
   const silentOutput = audioContext.createGain();
   silentOutput.gain.value = 0;
+  let lastMeter = 0;
   recorder.port.onmessage = (event) => {
-    if (!stopped && event.data instanceof Float32Array && event.data.length) chunks.push(event.data);
+    if (stopped || !(event.data instanceof Float32Array) || !event.data.length) return;
+    chunks.push(event.data);
+    // Reuse the worklet's PCM buffers. Only a bounded energy level reaches the visualizer.
+    const now = performance.now();
+    if (now - lastMeter < 70) return;
+    lastMeter = now;
+    let energy = 0;
+    for (const sample of event.data) energy += sample * sample;
+    const level = Math.min(1, 8 * Math.sqrt(energy / event.data.length));
+    window.dispatchEvent(new CustomEvent('calendaria:audio-level', { detail: level }));
   };
 
   source.connect(recorder);
@@ -187,6 +197,7 @@ export async function startAudioCapture() {
   async function finish() {
     if (stopped) return;
     stopped = true;
+    window.dispatchEvent(new CustomEvent('calendaria:audio-level', { detail: null }));
     if (timer) window.clearTimeout(timer);
 
     try {

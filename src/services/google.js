@@ -289,8 +289,18 @@ function categoryColorIdFromDescription(description) {
   return CATEGORY_COLOR_IDS[match[1].toLocaleLowerCase('es-MX')] || '';
 }
 
+function safeMeetLink(event) {
+  const url = event.hangoutLink || event.conferenceData?.entryPoints?.find(point => point.entryPointType === 'video')?.uri;
+  if (typeof url !== 'string') return '';
+  try {
+    const parsed = new URL(url);
+    return parsed.origin === 'https://meet.google.com' && !parsed.username && !parsed.password ? parsed.href : '';
+  } catch { return ''; }
+}
+
 function normalizeCalendarEvent(event, recurrence = null) {
   const start = event?.start || {};
+  const end = event?.end || {};
   const reminders = Array.isArray(event?.reminders?.overrides)
     ? event.reminders.overrides
       .map((reminder) => Number(reminder?.minutes))
@@ -307,6 +317,12 @@ function normalizeCalendarEvent(event, recurrence = null) {
     title: normalizeModelSafeText(event?.summary) || 'Sin título',
     startDateTime: typeof start.dateTime === 'string' ? start.dateTime : '',
     startDate: typeof start.date === 'string' ? start.date : '',
+    endDateTime: typeof end.dateTime === 'string' ? end.dateTime : '',
+    endDate: typeof end.date === 'string' ? end.date : '',
+    location: normalizeModelSafeText(event.location),
+    meetLink: safeMeetLink(event),
+    ...(event.transparency === 'transparent' ? { transparency: 'transparent' } : {}),
+    category: /^Categoría: ([a-z0-9]+(?:-[a-z0-9]+)*)\r?\nCreado con CalendarIA\./.exec(event.description || '')?.[1] || '',
     timeZone: typeof start.timeZone === 'string' ? start.timeZone : '',
     htmlLink: typeof event?.htmlLink === 'string' ? event.htmlLink : '',
     eventType: typeof event?.eventType === 'string' ? event.eventType : 'default',
@@ -348,7 +364,7 @@ function selectUpcomingOwnedEvents(expandedEvents, recurrenceById = new Map(), n
   return events;
 }
 
-async function listCalendarPages(accessToken, query, maxEvents = MAX_CALENDAR_EVENTS, calendarId = 'primary') {
+async function listCalendarPages(accessToken, query, maxEvents = MAX_CALENDAR_EVENTS, calendarId = 'primary', requireComplete = false) {
   const events = [];
   let pageToken = '';
   let pages = 0;
@@ -361,6 +377,10 @@ async function listCalendarPages(accessToken, query, maxEvents = MAX_CALENDAR_EV
       headers: { Authorization: `Bearer ${accessToken}` },
     });
     const payload = await readGoogleResponse(response, 'No se pudieron obtener los eventos de Google Calendar');
+    if (requireComplete && (!Array.isArray(payload?.items) || events.length + payload.items.length > maxEvents ||
+        (payload.nextPageToken && (pages >= 4 || events.length + payload.items.length >= maxEvents)))) {
+      throw Object.assign(new Error('Disponibilidad incompleta'), { statusCode: 502, code: 'CALENDAR_INCOMPLETE' });
+    }
 
     for (const event of Array.isArray(payload?.items) ? payload.items : []) {
       events.push(event);
@@ -648,6 +668,7 @@ module.exports = {
   findDuplicateCalendarEvent,
   getUserInfo,
   listCalendarEvents,
+  listCalendarPages,
   normalizeCalendarEvent,
   parseRecurrenceRule,
   revokeToken,

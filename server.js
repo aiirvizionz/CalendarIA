@@ -44,6 +44,7 @@ const {
   eventEditDetails,
 } = require('./src/services/google');
 const { listCalendarMonthEvents } = require('./src/services/google-calendar-month');
+const { calendarAvailability, parseAvailability } = require('./src/services/availability');
 const { syncCalendar, acceptNotification, releaseSync } = require('./src/services/calendar-sync');
 const {
   listEventTypes,
@@ -441,6 +442,17 @@ app.post('/api/calendar/sync', requireSession, requireCsrf, requireGoogleIntegra
 app.post('/api/calendar/webhook',(req,res)=>{
   if(!config.features.incrementalSync||!config.features.calendarWebhooks)return res.sendStatus(404);
   return res.sendStatus(acceptNotification(req.headers)?204:403);
+});
+
+app.get('/api/calendar/availability', requireSession, requireGoogleIntegration, calendarUserLimiter, async (req, res, next) => {
+  try {
+    const input = parseAvailability(req.query);
+    const timeZone = getTimeZone(req);
+    const accessToken = await googleContext(req, res);
+    return res.json(await calendarAvailability(accessToken, input, timeZone));
+  } catch (error) {
+    return next(error);
+  }
 });
 
 app.get(

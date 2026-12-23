@@ -15,7 +15,7 @@ async function readJson(response) {
 export async function request(url, options = {}, csrfToken = '') {
   const method = String(options.method || 'GET').toUpperCase();
   const headers = new Headers(options.headers || {});
-  headers.set('X-Time-Zone', timeZone());
+  if (!headers.has('X-Time-Zone')) headers.set('X-Time-Zone', timeZone());
   if (options.body != null && !(options.body instanceof FormData)) {
     headers.set('Content-Type', 'application/json');
   }

@@ -47,9 +47,12 @@ export async function listGoogleEvents() {
 export async function checkCalendarSync() { return request('/api/calendar/sync', {method:'POST',body:'{}'}); }
 
 export async function createGoogleEvent(event) {
+  const { confirmAvailability } = await import('./availability.js');
+  const approved = await confirmAvailability(event);
+  if (!approved) throw new Error('No se guardó el evento. Puedes ajustar el horario.');
   const result=await request('/api/calendar/events', {
     method: 'POST',
-    body: JSON.stringify({...event,calendarId: 'primary'}),
+    body: JSON.stringify({...approved,calendarId: 'primary'}),
   });
   if(result?.event?.id) window.dispatchEvent(new CustomEvent('calendaria:event-created',{detail:result.event}));
   return result;

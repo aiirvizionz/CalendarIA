@@ -33,7 +33,7 @@ function notify(message, kind) {
   window.setTimeout(()=>item.remove(),5200);
 }
 function effectiveDarkTheme() {
-  return navState.theme==='dark' || (navState.theme==='system' && Boolean(navState.media?.matches));
+  return navState.theme==='oled' || navState.theme==='dark' || (navState.theme==='system' && Boolean(navState.media?.matches));
 }
 function updateThemeButton(isDark) {
   const button=document.querySelector('#appSidebar [data-nav="theme"]');
@@ -48,6 +48,7 @@ function applyTheme() {
   const isDark=effectiveDarkTheme();
   document.documentElement.dataset.calendarTheme=isDark?'dark':'light';
   document.documentElement.style.colorScheme=isDark?'dark':'light';
+  document.documentElement.dataset.oled=String(navState.theme==='oled');
   updateThemeButton(isDark);
 }
 function toggleTheme() {
@@ -57,7 +58,7 @@ function toggleTheme() {
 }
 try {
   const savedTheme=safeLocalGet(NAV_THEME_KEY);
-  navState.theme=['light','dark','system'].includes(savedTheme)?savedTheme:'dark';
+  navState.theme=['light','dark','system','oled'].includes(savedTheme)?savedTheme:'dark';
   navState.media=window.matchMedia('(prefers-color-scheme: dark)');
   navState.media.addEventListener('change',()=>{if(navState.theme==='system')applyTheme();});
 } catch { navState.theme='dark'; }
@@ -86,12 +87,15 @@ function openModal(type) {
       '<a href="/privacy.html" class="nav-action nav-action-link">Política de privacidad ↗</a></div>'+
       '<div class="nav-modal-actions"><button type="button" class="nav-action nav-action-primary" data-nav-save>Guardar preferencias</button>'+
       (navState.session.authenticated?'<button type="button" class="nav-action nav-action-danger" data-nav-disconnect>Desconectar Google</button>':'<button type="button" class="nav-action" data-nav-connect>Conectar Google</button>')+'</div>');
+    window.dispatchEvent(new CustomEvent('calendaria:settings-open',{detail:navState.theme}));
     document.getElementById('navSettingsAccount').textContent=navState.session.authenticated?(navState.session.user?.email||'Cuenta conectada'):'No hay una sesión activa. Conecta Google para sincronizar.';
     if(!navState.session.authenticated){const badge=document.getElementById('navSettingsBadge');badge.textContent='○ Desconectado';badge.style.background='transparent';badge.style.color='inherit';badge.style.border='1px solid var(--nav-dialog-border)';}
   }else if(type==='help'){
     setModal(modalHeader('Guía rápida','Centro de ayuda')+
       '<p class="nav-modal-description">Aquí tienes las funciones principales para organizar tu agenda en unos pocos pasos.</p>'+
       '<div class="nav-help-list">'+
+      '<details><summary>Consultar la agenda y encontrar horarios</summary><p>Escribe “¿Qué tengo mañana?”, “Busca 90 minutos libres esta semana” o “Mueve mi reunión al viernes”. Elige un resultado y revisa los cambios antes de guardar. El asistente reconoce frases habituales en español.</p></details>'+
+      '<details><summary>Gestos de agenda</summary><p>Desliza la semana para cambiar de fecha. Toca dos veces un día para crear un evento. Desliza una cita hacia la derecha para editar o a la izquierda para eliminar. También puedes tocar el evento para ver las acciones. Desliza hacia abajo desde el inicio de la lista para actualizar.</p></details>'+
       '<details open><summary>1. Agregar un evento manualmente</summary><p>Escribe el título, selecciona fecha y hora, elige una categoría y configura los avisos. Pulsa Guardar evento para enviarlo a Google Calendar.</p><button type="button" class="nav-action" data-nav-help-tab="manual">Abrir formulario manual</button></details>'+
       '<details><summary>2. Crear con texto o imagen</summary><p>Describe una actividad o adjunta una captura. Inicia sesión con Google para usar Gemini. La IA propone los datos del evento; revísalos y confírmalos antes de guardar.</p><button type="button" class="nav-action" data-nav-help-tab="ai">Abrir texto o imagen</button></details>'+
       '<details><summary>3. Crear con la voz</summary><p>Pulsa el micrófono y menciona el evento, fecha y hora. Termina la grabación y revisa los datos que propone la IA.</p><button type="button" class="nav-action" data-nav-help-tab="audio">Abrir voz</button></details>'+
@@ -158,7 +162,7 @@ function navigate(action){
     return;
   }
   if(action==='theme'){toggleTheme();return;}
-  if(action==='home'||action==='categories'){goView(action);return;}
+  if(action==='home'||action==='categories'){goView(action);if(action==='home')document.querySelector('button[data-mobile-pane=create]')?.click();return;}
   setMobileOpen(false);
   if(action==='logout'){
     if(!navState.session.authenticated){document.getElementById('authButton')?.click();return;}
@@ -237,13 +241,16 @@ function initNavigation(){
     if(btn.hasAttribute('data-nav-close')){closeModal();return;}
     if(btn.hasAttribute('data-nav-connect')){closeModal();document.getElementById('authButton')?.click();return;}
     if(btn.hasAttribute('data-nav-save')){
+      const theme=dialog.querySelector('.appearance [name=theme]')?.value;
+      if(theme){navState.theme=theme;safeLocalSet(NAV_THEME_KEY,theme);applyTheme();}
+      window.dispatchEvent(new Event('calendaria:settings-save'));
       const values=[...dialog.querySelectorAll('[data-nav-reminder]:checked')].map(input=>Number(input.value));
       safeLocalSet(NAV_REMINDER_KEY,JSON.stringify(values));applyReminderDefaults();closeModal();notify('Preferencias guardadas','success');return;
     }
     if(btn.hasAttribute('data-nav-disconnect')){disconnectGoogle();return;}
     if(btn.hasAttribute('data-nav-open-categories')){closeModal();goView('categories');return;}
     const tab=btn.getAttribute('data-nav-help-tab');
-    if(tab){closeModal();goView('home');document.querySelector('[data-tab="'+tab+'"]')?.click();}
+    if(tab){closeModal();goView('home');document.querySelector('button[data-mobile-pane=create]')?.click();document.querySelector('[data-tab="'+tab+'"]')?.click();}
   });
   document.addEventListener('pointerdown',event=>{
     if(!event.target.closest('[data-nav="profile"]'))document.querySelector('[data-nav="profile"]')?.classList.remove('is-profile-revealed');

@@ -3,6 +3,7 @@
   const root = document.documentElement;
   try {
     const saved = localStorage.getItem('calendaria:theme');
+    root.dataset.oled=String(saved==='oled');
     root.dataset.calendarTheme = saved === 'light' || (saved === 'system' && !matchMedia('(prefers-color-scheme: dark)').matches) ? 'light' : 'dark';
   } catch { root.dataset.calendarTheme = 'dark'; }
   const failures = new Set();

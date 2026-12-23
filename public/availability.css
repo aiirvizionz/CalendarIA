@@ -1,0 +1,23 @@
+.availability-dialog .nav-modal-description {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  margin: 14px 0;
+}
+.availability-slots, .availability-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.availability-slots .nav-action, .availability-actions .nav-action {
+  min-height: 44px;
+  flex: 1 1 auto;
+  padding-inline: 12px;
+}
+.availability-slots [aria-pressed="true"] {
+  background: var(--nav-dialog-text);
+  color: var(--nav-dialog-bg);
+}
+.availability-dialog .nav-action:focus-visible {
+  outline: 2px solid var(--nav-dialog-text);
+  outline-offset: 2px;
+}

@@ -1,0 +1,63 @@
+/* Keep the active panel and its final action above the floating navigation.
+   The footer remains in document flow and is reachable by scrolling the page. */
+@media (max-width: 767px) {
+  html {
+    --dock-clearance: calc(84px + env(safe-area-inset-bottom));
+    scroll-padding-bottom: var(--dock-clearance);
+  }
+  body > .app-shell { min-height: calc(100dvh - 64px); }
+  .workspace {
+    --workspace-card-height: max(190px, calc(100dvh - 70px - var(--dock-clearance)));
+  }
+  .cal-dock {
+    grid-template-columns: repeat(5, minmax(0,1fr));
+    padding: 5px 4px;
+  }
+  .cal-dock button { min-width: 0; }
+  .site-header::before { white-space: nowrap; }
+  body.is-authenticated .site-header { grid-template-columns: 44px minmax(0,1fr) 44px; }
+  .site-header .account-area #authButton { max-width: 45vw; white-space: normal !important; }
+  .appearance label { flex-wrap: wrap; }
+  .appearance select { flex: 0 1 9rem; }
+  .cal-sheet input, .cal-sheet select, .appearance select { font-size: 16px; }
+  .cal-sheet button { overflow-wrap: anywhere; }
+  .cal-sheet header { touch-action: pan-x; }
+  .nav-settings-group p { overflow-wrap: anywhere; }
+  #mobileEvents .week-actions button { min-height: 44px; }
+  #mobileEvents #weekDays button { min-height: 48px; }
+}
+@media (max-width: 350px) {
+  .cal-dock button { font-size: .625rem; }
+  .cal-dock [data-dock="create"] { margin-inline: 2px; }
+  .site-header::before { font-size: .88rem; }
+  .appearance select { flex-basis: 100%; }
+}
+/* At short landscape heights keep a single scroller for the week and its events. */
+@media (max-height: 520px) {
+  #mobileEvents #weekView { overflow-y: auto; }
+  #mobileEvents #weekItems { flex: none; overflow-y: visible !important; }
+  #mobileEvents .events-heading .eyebrow { display: none; }
+  #mobileEvents .events-heading h2 { font-size: 1.1rem; }
+  #mobileEvents .events-heading-actions { width: auto; }
+  #mobileEvents #weekView, #mobileEvents > .events-calendar-view { margin-top: 6px; }
+}
+/* The live field chips sit between the input and its length indicator. */
+#aiText:placeholder-shown ~ #aiCharacterCount { display:none; }
+#liveFields button { min-height:38px; }
+#agendaAnswer { overflow-wrap:anywhere; }
+@media (max-width: 767px) and (max-height: 620px) {
+  #aiForm #aiText { min-height: 68px; height: 72px; }
+  #mobileEvents #weekItems { min-height: 0; }
+  #panelAi .home-personal { padding: 3px 2px 8px; }
+  #panelAi .home-personal h2 { font-size:1.24rem; }
+  #panelAi .home-personal p { margin-top:2px; }
+}
+@media (max-width:767px) and (max-height: 520px) {
+  body .site-header { min-height:48px !important; }
+  body > .app-shell { min-height: calc(100dvh - 48px); }
+  .workspace { --workspace-card-height: max(160px,calc(100dvh - 54px - var(--dock-clearance))); }
+  #panelAi .home-personal { display:flex; align-items:baseline; flex-wrap:wrap; }
+  #panelAi .home-personal :is(.home-date,img) { display:none; }
+  #aiForm #aiText { min-height: 48px; height: 48px; }
+  #panelAi .composer-box, #mobileEvents.events-card { padding: 10px !important; }
+}
