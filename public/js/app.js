@@ -1,3 +1,4 @@
+import { registerAgendaCards } from './events-view-ui.js';
 import {
   analyzeEvent,
   createGoogleEvent,
@@ -34,7 +35,7 @@ const RECURRENCE_LABELS = Object.freeze({
 
 const state = {
   session: { authenticated: false, integrations: null },
-  activeTab: 'manual',
+  activeTab: 'ai',
   pendingEvent: null,
   image: null,
   audioCapture: null,
@@ -318,12 +319,6 @@ function updateAuthUI() {
 function setActiveTab(tab) {
   state.activeTab = tab;
   const map = { manual: 'panelManual', ai: 'panelAi', audio: 'panelAudio' };
-  document.querySelectorAll('[data-tab]').forEach((button) => {
-    const active = button.dataset.tab === tab;
-    button.classList.toggle('is-active', active);
-    button.setAttribute('aria-selected', String(active));
-    button.tabIndex = active ? 0 : -1;
-  });
   Object.entries(map).forEach(([key, panelId]) => {
     $(panelId).classList.toggle('is-hidden', key !== tab);
   });
@@ -372,6 +367,10 @@ function renderEvents() {
   const providerLabel = document.querySelector('.events-heading .eyebrow');
   if (providerLabel) providerLabel.textContent = state.eventsError ? 'Google Calendar · Sin sincronizar' : 'Google Calendar';
 
+  appendAgendaCards(list, items);
+}
+
+function appendAgendaCards(list, items) {
   for (const event of items) {
     const fragment = $('eventTemplate').content.cloneNode(true);
     const card = fragment.querySelector('.event-card');
@@ -521,6 +520,7 @@ async function handleDeleteEvent(event) {
 
   try {
     await deleteGoogleEvent(targetId);
+    window.dispatchEvent(new Event('calendaria:calendar-changed'));
     state.pendingCreated.delete(targetId);
     state.calendarEvents = state.calendarEvents.filter((candidate) => eventIdentity(candidate) !== targetId);
     renderEvents();
@@ -662,6 +662,7 @@ async function runAnalysis(input, button = null) {
     return;
   }
 
+  if (button) button.setAttribute('aria-busy', 'true');
   if (button) setButtonBusy(button, true, 'Analizando…');
   try {
     const result = await analyzeEvent(input);
@@ -669,6 +670,7 @@ async function runAnalysis(input, button = null) {
   } catch (error) {
     showToast(errorMessage(error), 'error');
   } finally {
+    if (button) button.removeAttribute('aria-busy');
     if (button) setButtonBusy(button, false, '');
   }
 }
@@ -676,6 +678,7 @@ async function runAnalysis(input, button = null) {
 function resetVoiceUI() {
   state.audioCapture = null;
   state.audioProcessing = false;
+  $('voiceBack').disabled = false;
   $('recordButton').classList.remove('is-recording');
   $('recordButton').setAttribute('aria-label', 'Comenzar grabación');
   $('voiceWave').classList.remove('is-active');
@@ -694,6 +697,8 @@ async function beginRecording() {
   }
 
   try {
+    if ($('voiceBack').disabled) return;
+    $('voiceBack').disabled = true;
     state.audioCapture = await startAudioCapture();
     $('recordButton').classList.add('is-recording');
     $('recordButton').setAttribute('aria-label', 'Detener grabación');
@@ -719,17 +724,21 @@ async function beginRecording() {
   }
 }
 
-function bindTabs() {
-  const tabs = [...document.querySelectorAll('[data-tab]')];
-  tabs.forEach((tab, index) => {
-    tab.addEventListener('click', () => setActiveTab(tab.dataset.tab));
-    tab.addEventListener('keydown', (event) => {
-      if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
-      event.preventDefault();
-      const delta = event.key === 'ArrowRight' ? 1 : -1;
-      const next = tabs[(index + delta + tabs.length) % tabs.length];
-      setActiveTab(next.dataset.tab);
-      next.focus();
+function bindComposer() {
+  const targets = { manual: 'manualTitle', audio: 'recordButton', ai: 'aiText' };
+  document.querySelectorAll('[data-tab]').forEach(button => {
+    button.addEventListener('click', () => {
+      const tab = button.dataset.tab;
+      setActiveTab(tab);
+      $(targets[tab]).focus({ preventScroll: true });
+    });
+  });
+  document.querySelectorAll('[data-example]').forEach(button => {
+    button.addEventListener('click', () => {
+      const input = $('aiText');
+      input.value = button.textContent.trim();
+      input.dispatchEvent(new Event('input'));
+      input.focus();
     });
   });
 }
@@ -870,7 +879,8 @@ async function initialize() {
   purgeLegacyLocalEvents();
   clearDefaultSelections();
   $('manualDate').value = localDateValue();
-  bindTabs();
+  bindComposer();
+  registerAgendaCards(appendAgendaCards);
   bindEvents();
   window.addEventListener('calendaria:event-created',event=>{if(state.session.authenticated)trackCreated(event.detail);});
   window.addEventListener('calendaria:session-expired', () => {

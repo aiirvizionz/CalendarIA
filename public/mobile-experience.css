@@ -198,3 +198,185 @@
 @media (prefers-reduced-motion: reduce) {
   .mobile-home-nav-button { transition: none; }
 }
+
+/* Unified event entry. Keep the manual, audio and review surfaces independent. */
+#mobileComposer:has(#panelAi:not(.is-hidden)) {
+  --entry-text: #f7f5f0;
+  --entry-muted: #b5b4b2;
+  --entry-surface: #1b1c1f;
+  --entry-line: #303135;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+html[data-calendar-theme="light"] #mobileComposer:has(#panelAi:not(.is-hidden)) {
+  --entry-text: #17181b;
+  --entry-muted: #626365;
+  --entry-surface: #fff;
+  --entry-line: #deddd9;
+}
+#mobileComposer .panel-wrap:has(#panelAi:not(.is-hidden)) {
+  background: transparent !important;
+  padding: 0 3px 6px !important;
+}
+#panelAi { max-width: 620px; margin: auto; }
+.composer-hero { text-align: center; padding: clamp(12px,3vh,32px) 0 23px; }
+.composer-hero img { display: block; margin: 0 auto 17px; border-radius: 17px; }
+#panelAi .composer-hero h2 {
+  color: var(--entry-text) !important;
+  font: 700 clamp(1.42rem,6.7vw,1.85rem)/1.2 "DM Sans",sans-serif;
+  letter-spacing: -.045em;
+  margin: 0;
+}
+#panelAi .composer-hero p, #panelAi .composer-examples p {
+  color: var(--entry-muted) !important;
+  font-size: .84rem;
+  margin: 9px 0 0;
+}
+.composer-box { padding: clamp(14px,3.8vw,20px); border-radius: 25px; background: #f7f4ee; color: #17181b; }
+#aiForm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  background: #fffefa;
+  border: 1px solid #dedbd5;
+  border-radius: 17px;
+  padding: 10px;
+}
+#aiForm:focus-within { border-color: #85827e; }
+#aiForm #aiText {
+  width: 100%;
+  flex: 1 0 100%;
+  min-height: 96px;
+  height: 105px;
+  padding: 5px;
+  margin: 0;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: #242426 !important;
+  font: inherit;
+  line-height: 1.55;
+  resize: none;
+}
+#aiText::placeholder { color: #777672; }
+#aiCharacterCount { flex-basis: 100%; font-size: .7rem; color: #646463; text-align: right; }
+#aiText:placeholder-shown + #aiCharacterCount { display: none; }
+#aiForm #dropZone, #tabAudio, #aiForm #analyzeButton {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: 13px;
+  background: transparent;
+  color: #414247;
+  cursor: pointer;
+  position: relative;
+}
+#aiForm #dropZone:focus-within, #aiForm #dropZone:hover, #tabAudio:hover { background: #ebe9e5; }
+#aiForm #dropZone:has(img:not(.is-hidden)) svg { display: none; }
+#dropZone #imagePreview { width: 44px; height: 44px; object-fit: cover; margin: 0; border-radius: 10px; }
+#aiForm #imageAnalysisMode { order: 2; flex-basis: 100%; min-width: 0; }
+#removeImageButton { font-size: .75rem; background: none; border: none; color: #694039; cursor: pointer; padding: 5px; }
+#aiForm #analyzeButton {
+  margin-left: auto;
+  background: #17181b;
+  color: white;
+  border-radius: 50%;
+  font-size: 0;
+}
+#aiForm #analyzeButton::after { content: '↑'; font: 23px/1 sans-serif; margin: 0; mask: none; background: none; width: auto; height: auto; }
+#aiForm #analyzeButton:disabled { opacity: .55; cursor: default; }
+#aiForm #analyzeButton[aria-busy]::after { content: '…'; }
+#tabManual, .composer-back, .composer-examples button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  background: transparent;
+  color: #202124;
+  font: 600 .84rem/1.4 "DM Sans",sans-serif;
+  cursor: pointer;
+}
+#tabManual { width: 100%; justify-content: center; padding: 16px 0 2px; min-height: 44px; }
+.composer-back { margin: 0 0 14px; min-height: 40px; padding: 0; }
+#tabManual svg, .composer-back svg, .composer-examples svg { width: 17px; height: 17px; flex: none; }
+.composer-examples { margin-top: 20px; }
+#panelAi .composer-examples p { font-size: .75rem; }
+.composer-examples button {
+  text-align: left;
+  padding: 13px;
+  width: 100%;
+  margin-top: 9px;
+  background: var(--entry-surface);
+  border: 1px solid var(--entry-line);
+  border-radius: 16px;
+  color: var(--entry-text);
+  font-size: .8rem;
+  font-weight: 500;
+}
+.composer-examples svg { color: var(--entry-muted); }
+.composer-examples svg:last-child { margin-left: auto; }
+
+/* Weekly agenda uses the same event actions as the upcoming list. */
+#mobileEvents:not([data-view="list"]) :is(#emptyState,#eventsList,#eventCount) { display: none !important; }
+#mobileEvents .events-heading-actions { flex-wrap: wrap; }
+#weekView {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  margin-top: 14px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.week-strip { background: #ffffff9c; border: 1px solid #191a1d1a; border-radius: 18px; padding: 4px 6px 8px; touch-action: pan-y; }
+.week-bar, #weekDays { display: grid; align-items: center; text-align: center; }
+.week-bar { grid-template-columns: 44px 1fr 44px; font-size: .81rem; line-height: 1.3; }
+:where(#weekView .week-strip,#weekView .week-actions) button { color: #29292b; font: inherit; cursor: pointer; background: transparent; border: 0; padding: 0; border-radius: 12px; }
+#weekView .week-bar button { font: 24px/1 sans-serif; width: 44px; height: 44px; }
+#weekDays { grid-template-columns: repeat(7,minmax(0,1fr)); gap: 2px; }
+#weekDays button { position: relative; padding: 6px 0 12px; font-size: .87rem; font-weight: 600; }
+#weekDays small { display: block; margin-bottom: 3px; font-size: .67rem; opacity: .8; }
+#weekDays [aria-current] { box-shadow: inset 0 0 0 1px #242426; }
+#weekDays [aria-pressed="true"], #weekView:not(:has(#weekDays [aria-pressed="true"])) [aria-current] { background: #17181b; color: white; }
+#weekDays .has-events::after { content: ""; position: absolute; bottom: 5px; left: calc(50% - 2px); width: 4px; height: 4px; background: currentColor; border-radius: 50%; }
+.week-actions { display: flex; align-items: center; justify-content: space-between; font-size: .78rem; }
+#weekView .week-actions button { min-height: 40px; padding: 0 5px; }
+#weekView .week-actions [aria-pressed="true"] { font-weight: 700; }
+#weekItems { margin: 0; min-height: min(125px,24vh); overflow-y: auto !important; scrollbar-width: thin; }
+#weekItems:empty { min-height: 0; }
+#weekItems h3:not(.event-title) { margin: 4px 0 0; color: #5a5957; font-size: .78rem; }
+#weekItems h3:not(.event-title)::first-letter { text-transform: uppercase; }
+.week-message { margin: 8px 0 12px; text-align: center; color: #626262; font-size: .84rem; }
+#aiForm #dropZone { width: 44px !important; min-height: 44px !important; }
+#aiForm #dropZone.is-dragging { outline: 2px dashed #424242; }
+#weekItems details { border-bottom: 1px solid #191a1d17; }
+#weekItems summary > span.week-content {
+  display: grid;
+  grid-template-columns: 4px minmax(0,1fr) auto 14px;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 2px 12px;
+  cursor: pointer;
+  list-style: none;
+  color: #191a1d;
+  font-size: .9rem;
+  overflow-wrap: anywhere;
+}
+#weekItems summary::-webkit-details-marker { display: none; }
+#weekItems summary time { color: #626266; font-size: .75rem; }
+#weekItems .week-content::after { content: '⌄'; text-align: center; }
+#weekItems details[open] .week-content::after { transform: rotate(180deg); }
+#weekItems summary .event-accent { grid-area: auto; min-height: 32px; align-self: stretch; }
+#weekItems details .event-card { margin-bottom: 8px; }
+#weekItems details .event-title, #weekItems details .event-date { display: none; }
+#weekItems details .event-meta { grid-row: 1 / 4; }
+#weekItems summary { list-style: none; cursor: pointer; }
+#weekItems details:not([open]) > .event-card { display: none; }
+#weekItems details { flex: none; }
+#weekDays button { line-height: 1.35; }
+#weekView .week-bar button, #weekView .week-actions button, #weekDays button { border: 0; cursor: pointer; }
