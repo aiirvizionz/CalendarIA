@@ -19,20 +19,20 @@ test('la interfaz definitiva y sus hojas de estilo se cargan antes de revelar la
   }
 });
 
-test('la vista de eventos usa controles del mismo estilo que actualizar y precarga meses', () => {
+test('la vista de eventos agrupa los modos en un selector nativo y precarga meses', () => {
   const ui = read('public/js/events-view-ui.js');
   const css = read('public/events-view.css');
-  assert.match(ui, /class="icon-button events-view-button is-active"/);
-  assert.match(ui, /class="icon-button events-view-button"/);
-  assert.match(ui, /aria-label="Vista de lista"/);
-  assert.match(ui, /aria-label="Vista de calendario"/);
+  assert.match(ui, /switcher = document\.createElement\('select'\)/);
+  assert.match(ui, /'aria-label', 'Vista de agenda'/);
+  assert.match(ui, /week: 'Semana', timeline: 'Cronología', list: 'Lista', calendar: 'Mes'/);
+  assert.match(ui, /showAgenda\(switcher\.value\)/);
   assert.match(ui, /monthCache:\s*new Map\(\)/);
   assert.match(ui, /function preloadCalendar\(\)/);
   assert.match(ui, /view=calendar&month=/);
   assert.match(ui, /state\.monthCache\.has\(key\)/);
   assert.match(ui, /eventsCalendarPrev/);
   assert.match(ui, /eventsCalendarNext/);
-  assert.match(css, /\.events-view-switch\s*\{[\s\S]*background:\s*transparent/);
+  assert.match(css, /\.events-view-switch\s*\{[^}]*min-height:\s*44px/);
   assert.doesNotMatch(css, /\.events-view-button\s*\{[\s\S]{0,160}width:\s*38px/);
 });
 
@@ -70,15 +70,14 @@ test('el editor móvil de categorías usa secciones expandibles y acciones expl�
   assert.doesNotMatch(ui, /SWIPE_DELETE_MIN/);
 });
 
-test('inicio móvil permite cambiar entre crear y agenda sin ocultar el editor en escritorio', () => {
-  const html = read('public/index.html');
-  const js = read('public/js/mobile-home.js');
-  const css = read('public/mobile-experience.css');
-  assert.match(html, /data-mobile-pane="create"/);
-  assert.match(html, /data-mobile-pane="events"/);
-  assert.match(html, /href="\/mobile-experience\.css"/);
-  assert.match(js, /aria-pressed/);
-  assert.match(js, /\.inert = mobile/);
-  assert.match(css, /body\[data-mobile-pane="events"\] \.composer-card/);
-  assert.match(css, /body:not\(\[data-mobile-pane="events"\]\) \.events-card/);
+test('el menú inicia con la barra lista y Categorías regresa por el botón de Inicio', () => {
+  const nav = read('public/js/navigation.js');
+  const dock = read('public/js/experience.js');
+  const categories = read('public/js/event-categories-ui.js');
+  assert.match(nav, /'calendaria:dock-ready', initNavigation, \{once:true\}/);
+  assert.match(dock, /document\.body\.append\(nav\);[\s\S]*calendaria:dock-ready/);
+  assert.match(dock, /if \(recording\(\)\) event\.stopImmediatePropagation\(\)/);
+  assert.match(categories, /eventCategoriesBackButton.*\[data-dock="home"\]/);
+  assert.match(categories, /id="eventCategoriesTitle" tabindex="-1"/);
+  assert.match(nav, /back\?\.getClientRects\(\)\.length/);
 });

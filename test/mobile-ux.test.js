@@ -5,17 +5,23 @@ const fs = require('node:fs');
 
 const read = (file) => fs.readFileSync(file, 'utf8');
 
-test('mobile home has an explicit accessible switch but preserves desktop workspace', () => {
-  const html = read('public/index.html');
-  const js = read('public/js/mobile-home.js');
-  const css = read('public/mobile-experience.css');
-  assert.match(html, /aria-controls="mobileComposer"/);
-  assert.match(html, /aria-controls="mobileEvents"/);
-  assert.match(js, /setMobilePane/);
-  assert.match(js, /aria-pressed/);
-  assert.match(js, /inert = mobile/);
-  assert.match(css, /@media \(max-width: 900px\)/);
-  assert.match(css, /body\.is-categories-view \.mobile-home-nav/);
+const vm = require('node:vm');
+
+test('switching the single workspace hides the inactive pane and preserves drafts at every width', () => {
+  const panels = { mobileComposer: { draft: 'Examen' }, mobileEvents: {} };
+  const body = { dataset: {} };
+  const context = vm.createContext({ document: { body, getElementById: id => panels[id] } });
+  const source = read('public/js/mobile-home.js').replace('export function', 'function');
+  vm.runInContext(source, context);
+  for (const mode of ['create', 'events', 'create']) {
+    context.activatePanel(mode);
+    assert.equal(body.dataset.pane, mode);
+    for (const prop of ['hidden', 'inert']) {
+      assert.equal(panels.mobileComposer[prop], mode === 'events');
+      assert.equal(panels.mobileEvents[prop], mode === 'create');
+    }
+  }
+  assert.equal(panels.mobileComposer.draft, 'Examen');
 });
 
 test('mobile categories are edited with a labelled accordion and confirmation before removal', () => {
@@ -41,15 +47,18 @@ test('mobile save actions are contextual and do not change the Google Calendar s
   assert.match(css, /has-unsaved-categories \.event-categories-actions/);
 });
 
-test('mobile switch is centered in the header, not duplicated in main content', () => {
+test('one fixed bottom navigation serves mobile and desktop', () => {
   const html = read('public/index.html');
-  const css = read('public/mobile-experience.css');
-  assert.match(html, /<header class="site-header">[\s\S]*?<nav class="mobile-home-nav"[\s\S]*?<div class="account-area">[\s\S]*?<\/header>/);
-  assert.equal((html.match(/class="mobile-home-nav"/g) || []).length, 1);
-  assert.doesNotMatch(html, /<main[^>]*>\s*<nav class="mobile-home-nav"/);
-  assert.match(css, /grid-template-columns: 44px minmax\(0, 1fr\) auto/);
-  assert.match(css, /min-height: 44px/);
-  assert.match(css, /html\[data-calendar-theme="light"\] \.mobile-home-nav/);
-  assert.match(html, /aria-label="Crear evento"/);
-  assert.match(html, /aria-label="Mi agenda"/);
+  const js = read('public/js/experience.js');
+  const css = read('public/experience.css');
+  assert.doesNotMatch(html, /mobile-home-nav|mobileNavToggle|appSidebar/);
+  assert.equal((js.match(/nav\.id='mainDock'/g) || []).length, 1);
+  for (const label of ['Inicio', 'Agenda', 'Crear', 'Resumen', 'Menú']) {
+    assert.ok(js.includes("'" + label + "'"));
+  }
+  assert.match(js, /aria-current/);
+  assert.match(js, /'aria-controls','appMenu'/);
+  assert.match(css, /\.cal-dock\s*\{[^}]*position:\s*fixed;[^}]*grid-template-columns:\s*repeat\(5,/);
+  assert.match(css, /\.cal-dock button\s*\{[^}]*min-height:\s*52px/);
+  assert.match(css, /env\(safe-area-inset-bottom/);
 });

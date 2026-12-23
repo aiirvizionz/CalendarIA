@@ -1,62 +1,5 @@
 /* Responsive progressive disclosure for the app's mobile home views. */
-.mobile-home-nav { display: none; }
 @media (max-width: 900px) {
-  .site-header {
-    gap: 12px !important;
-  }
-  .site-header > .mobile-home-nav {
-    display: grid;
-    flex: 0 1 132px;
-    max-width: 132px;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 2px;
-    width: 100%;
-    min-width: 0;
-    margin: 0 auto;
-    padding: 3px;
-    border: 1px solid var(--mobile-switch-border, rgba(255,255,255,.12));
-    border-radius: 14px;
-    background: var(--mobile-switch-bg, rgba(255,255,255,.055));
-  }
-  .mobile-home-nav-button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 5px;
-    min-width: 0;
-    min-height: 44px;
-    padding: 6px 4px;
-    border: 0;
-    border-radius: 10px;
-    background: transparent;
-    color: var(--mobile-switch-text, #d4d0cc);
-    cursor: pointer;
-    transition: color 140ms ease, background 140ms ease;
-  }
-  .mobile-home-nav-button > span { display: none; }
-  .mobile-home-nav-button svg {
-    width: 22px;
-    height: 22px;
-    flex: none;
-  }
-  .mobile-home-nav-button.is-active {
-    background: var(--mobile-switch-active, #f7f3ed);
-    color: var(--mobile-switch-active-text, #151719);
-  }
-  .mobile-home-nav-button:focus-visible {
-    outline: 2px solid currentColor;
-    outline-offset: -3px;
-  }
-  html[data-calendar-theme="light"] .mobile-home-nav {
-    --mobile-switch-border: rgba(17,19,22,.13);
-    --mobile-switch-bg: rgba(17,19,22,.055);
-    --mobile-switch-text: #515359;
-    --mobile-switch-active: #17191d;
-    --mobile-switch-active-text: #fffaf4;
-  }
-  body.is-categories-view .mobile-home-nav { display: none !important; }
-  body[data-mobile-pane="events"] .composer-card,
-  body:not([data-mobile-pane="events"]) .events-card { display: none !important; }
   .workspace { gap: 0 !important; }
   .composer-card, .events-card {
     width: 100% !important;
@@ -105,7 +48,7 @@
   .events-card > .events-list, .events-card > .events-calendar-view { margin-top: 12px; }
   .toast-region { bottom: calc(10px + env(safe-area-inset-bottom)) !important; }
 }
-/* The agenda can also be narrow in a two-column desktop workspace. */
+/* Adapt the agenda to its available width. */
 .events-list, .events-calendar-view { container: agenda / inline-size; }
 @container agenda (max-width: 900px) {
   .events-calendar-shell { overflow: clip; }
@@ -159,44 +102,8 @@
   .event-card .sync-badge { grid-area: 4 / 2; place-self: center start; }
   .event-card .event-actions { grid-area: 4 / 3; gap: 4px; }
 }
-@media (max-width: 767px) {
-  .site-header {
-    display: grid;
-    grid-template-columns: 44px minmax(0, 1fr) auto;
-    align-items: center;
-    column-gap: 8px !important;
-    min-height: 64px !important;
-  }
-  .site-header > .mobile-nav-toggle {
-    grid-column: 1;
-    width: 44px;
-    height: 44px;
-  }
-  .site-header > .mobile-nav-toggle svg {
-    width: 26px;
-    height: 26px;
-  }
-  .site-header > .mobile-home-nav {
-    grid-column: 2;
-    width: 100%;
-  }
-  .site-header > .account-area {
-    grid-column: 3;
-    min-width: 0 !important;
-    margin-left: 0 !important;
-    justify-self: end;
-  }
-  .site-header #userName { display: none !important; }
-  .site-header #userChip { flex: none; }
-  body.is-categories-view .site-header > .account-area { grid-column: 3; }
-}
 @media (max-width: 390px) {
-  .site-header { column-gap: 6px !important; }
-  .events-card .events-heading-actions { width: 100%; justify-content: flex-start; }
   .choice-grid-categories .choice span, .choice-grid-reminders .choice span { padding-inline: 10px !important; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .mobile-home-nav-button { transition: none; }
 }
 
 /* Unified event entry. Keep the manual, audio and review surfaces independent. */

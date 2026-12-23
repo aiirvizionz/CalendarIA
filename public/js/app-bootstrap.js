@@ -15,7 +15,7 @@
     const styles = [...document.querySelectorAll('link[data-app-style]')];
     const ready = root.dataset.appInitialized === 'true' && styles.length > 0 &&
       styles.every(link => link.sheet && !failures.has(link)) &&
-      ['appSidebar','eventCategoriesSection','eventsViewSwitch','imageAnalysisMode'].every(id => document.getElementById(id));
+      ['appMenu','mainDock','menuTrigger','eventCategoriesSection','eventsViewSwitch','imageAnalysisMode'].every(id => document.getElementById(id));
     if (ready) {
       root.removeAttribute('data-app-loading');
       return;

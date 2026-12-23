@@ -45,6 +45,39 @@ function pick(field,value,save){
   });
 }
 
+function installExamples(ask) {
+  const examples = document.querySelector('.composer-examples');
+  const manual = $('tabManual');
+  const tools = document.createElement('div');
+  tools.className = 'composer-shortcuts';
+  manual.before(tools);
+  tools.append(manual);
+  // Use the existing example handlers so they fill the draft without submitting it.
+  const samples = [...examples.querySelectorAll('[data-example]')];
+  const prompts = ['¿Qué tengo mañana?', 'Busca una hora libre esta semana'];
+  examples.hidden = true;
+  const trigger = button(tools,'Ejemplos', () => {
+    openSheet('Ejemplos', dialog => {
+      for (const sample of samples) {
+        button(dialog, sample.textContent.trim(), () => {
+          dialog.close();
+          sample.click();
+        });
+      }
+      for (const prompt of prompts) {
+        button(dialog, prompt, () => {
+          dialog.close();
+          ask(prompt);
+        });
+      }
+    });
+  });
+  trigger.className = 'example-trigger';
+  trigger.setAttribute('aria-haspopup','dialog');
+  const icon = examples.querySelector('svg');
+  if (icon) trigger.prepend(icon.cloneNode(true));
+}
+
 export function initAssistant(getSession,upcoming) {
   const input=$('aiText');
   const chips=document.createElement('div');
@@ -52,20 +85,21 @@ export function initAssistant(getSession,upcoming) {
   input.after(chips);
   const result=document.createElement('section');
   result.id='agendaAnswer';
+  result.tabIndex=-1;
   result.setAttribute('aria-live','polite');
   $('panelAi').querySelector('.composer-box').after(result);
-  const examples=document.querySelector('.composer-examples');
-  button(examples,'¿Qué tengo mañana?',()=>ask('¿Qué tengo mañana?'));
-  button(examples,'Busca una hora libre esta semana',()=>ask('Busca una hora libre esta semana'));
+  installExamples(ask);
   const overrides={};
   let version=0;
   function ask(text){
     reset();input.value=text;input.dispatchEvent(new Event('input'));
     void answer(text);
+    result.focus({preventScroll:true});
   }
   function update(){
     const text=input.value.trim();
     chips.replaceChildren();
+    $('aiCharacterCount').hidden=input.value.length<input.maxLength-300;
     const session=getSession();
     if(!$('analyzeButton').hasAttribute('aria-busy') && !session.integrations?.gemini){
       $('analyzeButton').disabled=!(session.authenticated && intent(text)!=='create');
@@ -78,13 +112,39 @@ export function initAssistant(getSession,upcoming) {
     });
     if(named)fields.category=named[0];
     Object.assign(fields,overrides);
+    function edit(key){
+      pick(key,fields[key],value=>{
+        overrides[key]=value;
+        update();
+        chips.querySelector('[data-field="'+key+'"]')?.focus({preventScroll:true});
+      });
+    }
+    const missing=[];
     for(const key of Object.keys(label)){
       const value=fields[key];
-      const name=!value?'+ '+label[key]:key==='date'?shortDate(value):key==='time'?formatTime(value):key==='category'?categoryName(value):value[0]+' min antes';
-      const btn=button(chips,name||label[key],()=>pick(key,value,v=>{overrides[key]=v;update();}));
-      btn.classList.toggle('recognized',Boolean(value));
+      if(!value){
+        if(key!=='category' || categories().length)missing.push(key);
+        continue;
+      }
+      const name=key==='date'?shortDate(value):key==='time'?formatTime(value):key==='category'?categoryName(value):value[0]+' min antes';
+      const btn=button(chips,name||label[key],()=>edit(key));
+      btn.dataset.field=key;
+      btn.classList.add('recognized');
+      btn.setAttribute('aria-haspopup','dialog');
       btn.setAttribute('aria-label',label[key]+' · '+btn.textContent);
       if(key==='category'&&!categories().length)btn.disabled=true;
+    }
+    if(missing.length){
+      const more=button(chips, missing.length===1?'+ '+label[missing[0]]:'+ Detalles',()=>{
+        if(missing.length===1)return edit(missing[0]);
+        openSheet('Añadir detalles',dialog=>{
+          for(const key of missing)button(dialog,label[key],()=>{
+            dialog.close();
+            edit(key);
+          });
+        });
+      });
+      more.setAttribute('aria-haspopup','dialog');
     }
   }
   function reset(){

@@ -45,7 +45,7 @@ function createSection() {
           <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
           Inicio
         </button>
-        <h2 id="eventCategoriesTitle">Categorías de eventos</h2>
+        <h2 id="eventCategoriesTitle" tabindex="-1">Categorías de eventos</h2>
         <p class="event-categories-description">Organiza tus eventos con categorías personalizadas. Sus colores se reflejan en Google Calendar.</p>
       </div>
       <span id="eventCategoriesStatus" class="event-categories-status">Verificando…</span>
@@ -746,7 +746,7 @@ async function syncSession({ reloadPreferences = true } = {}) {
 }
 
 function bindEvents() {
-  $('eventCategoriesBackButton')?.addEventListener('click', () => document.querySelector('#appSidebar [data-nav="home"]')?.click());
+  $('eventCategoriesBackButton')?.addEventListener('click', () => document.querySelector('[data-dock="home"]')?.click());
   $('eventCategoriesAddButton')?.addEventListener('click', addDraftCategory);
   $('eventCategoriesDiscardButton')?.addEventListener('click', discardChanges);
   $('eventCategoriesRetryButton')?.addEventListener('click', async () => {

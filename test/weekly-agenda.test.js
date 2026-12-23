@@ -106,3 +106,25 @@ test('summary counts overlapping appointments once and clips at midnight', () =>
     {startDate:'2026-12-31',endDate:'2027-01-01'}
   ], new Date(2026,11,31))`), 180);
 });
+
+test('week headings distinguish month and year changes without repeating the same month', () => {
+  const {run} = fixture();
+  assert.equal(run("weekLabel(new Date(2026,11,7),new Date(2026,11,13))"), '7 – 13 dic 2026');
+  assert.equal(run("weekLabel(new Date(2026,11,28),new Date(2027,0,3))"), '28 dic 2026 – 3 ene 2027');
+});
+
+test('the agenda menu has four modes, with the weekly summary kept in the main navigation', () => {
+  const {run} = fixture();
+  assert.equal(run("Object.keys(agendaViews).join(',')"), 'week,timeline,list,calendar');
+  assert.equal(run("state.mode='timeline'; weeklyMode()"), true);
+  assert.equal(run("state.mode='summary'; weeklyMode()"), true);
+});
+
+test('guest month shows a connection prompt instead of a failed sync or a stale appointment', () => {
+  const { run, nodes } = fixture();
+  run("document.getElementById('eventsCalendarDayEvents').append('private event')");
+  run('renderSelectedDay([])');
+  const items = nodes.get('eventsCalendarDayEvents').children;
+  assert.equal(items.length, 1);
+  assert.match(items[0].textContent, /Conecta Google Calendar/);
+});

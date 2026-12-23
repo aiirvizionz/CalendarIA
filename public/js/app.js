@@ -283,7 +283,7 @@ function updateAuthUI() {
   $('refreshEventsButton').classList.toggle('is-loading', state.eventsLoading);
 
   let gateTitle = 'Inicia sesión para usar Gemini';
-  let gateDescription = 'Así protegemos la cuota de la API y asociamos límites de uso a una sesión real.';
+  let gateDescription = 'Conecta Google para analizar tu evento y revisarlo antes de guardar.';
   if (sessionError) {
     gateTitle = 'No se pudo verificar la conexión';
     gateDescription = 'Google está tardando en responder. Pulsa Reintentar conexión para volver a comprobar tu sesión.';
@@ -298,11 +298,13 @@ function updateAuthUI() {
     gateDescription = 'La creación manual y Google Calendar siguen disponibles, pero el análisis con IA está temporalmente deshabilitado.';
   }
 
-  setAuthGate('authGateAi', gateTitle, gateDescription, aiAvailable);
+  // The guest welcome already explains how to connect. Keep errors and voice guidance explicit.
+  const guestWelcome = !authenticated && googleConfigured && geminiConfigured && !sessionError;
+  setAuthGate('authGateAi', gateTitle, gateDescription, aiAvailable || guestWelcome);
   setAuthGate(
     'authGateAudio',
     gateTitle.replace('usar Gemini', 'analizar voz'),
-    gateDescription,
+    guestWelcome ? 'Al terminar de grabar, Gemini analiza el audio. Tú revisas y confirmas el evento.' : gateDescription,
     aiAvailable,
   );
 
@@ -373,7 +375,7 @@ function renderEvents() {
     emptyCopy.textContent = 'Tus próximos eventos de Google Calendar aparecerán aquí.';
   }
   const providerLabel = document.querySelector('.events-heading .eyebrow');
-  if (providerLabel) providerLabel.textContent = state.eventsError ? 'Google Calendar · Sin sincronizar' : 'Google Calendar';
+  if (providerLabel) providerLabel.textContent = state.eventsError ? 'Google Calendar · Sin sincronizar' : '';
 
   appendAgendaCards(list, items);
 }
@@ -784,16 +786,16 @@ function bindEvents() {
     }
 
     try {
+      $('authButton').disabled = true;
       await logout();
-      state.session = { authenticated: false, integrations: state.session.integrations };
-      window.dispatchEvent(new CustomEvent('calendaria:session-updated', { detail: state.session }));
-      state.calendarEvents = [];
-      state.calendarEventsLoaded = false;
-      state.eventsError = '';
-      updateAuthUI();
-      renderEvents();
-      showToast('Sesión de Google cerrada', 'success');
+      // Discard the account's in-memory drafts, reviews and attachments together.
+      document.documentElement.setAttribute('data-app-loading', '');
+      window.addEventListener('pageshow', event => {
+        if (event.persisted) window.location.reload();
+      }, { once: true });
+      window.location.replace('/?logout=1');
     } catch (error) {
+      updateAuthUI();
       showToast(errorMessage(error), 'error');
     }
   });
@@ -927,7 +929,10 @@ async function initialize() {
 
   const params = new URLSearchParams(window.location.search);
   const authResult = params.get('auth');
-  if (authResult) {
+  if (params.get('logout') === '1' && !state.session.authenticated && !state.session.sessionError) {
+    window.history.replaceState(null, '', window.location.pathname);
+    showToast('Sesión de Google cerrada', 'success');
+  } else if (authResult) {
     window.history.replaceState(null, '', window.location.pathname);
     showToast(
       authResult === 'success' ? 'Google conectado correctamente' : 'No se pudo conectar Google',

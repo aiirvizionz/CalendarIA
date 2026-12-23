@@ -1,3 +1,4 @@
+import { activatePanel } from './mobile-home.js';
 import { showAgenda } from './events-view-ui.js';
 import { showToast } from './ui-feedback.js';
 
@@ -26,7 +27,10 @@ export function openSheet(title, build) {
   build(dialog);
   dialog.addEventListener('close',()=>dialog.remove(),{once:true});
   dialog.addEventListener('click',event=>{
-    if(event.target===dialog && event.clientY<dialog.getBoundingClientRect().top)dialog.close();
+    if (event.target !== dialog) return;
+    const box = dialog.getBoundingClientRect();
+    if (event.clientX < box.left || event.clientX > box.right ||
+        event.clientY < box.top || event.clientY > box.bottom) dialog.close();
   });
   let start;
   header.ontouchstart=e=>{start=e.touches[0].clientY;};
@@ -75,33 +79,54 @@ export function initExperience(setActiveTab) {
   }
   const nav=document.createElement('nav');
   nav.className='cal-dock';
+  nav.id='mainDock';
   nav.setAttribute('aria-label','Navegación principal');
   for(const [key,label] of Object.entries({home:'Inicio',agenda:'Agenda',create:'Crear',summary:'Resumen',menu:'Menú'})){
     const btn=document.createElement('button');
     btn.type='button';
     btn.dataset.dock=key;
+    if (key==='menu') {
+      btn.id='menuTrigger';
+      btn.setAttribute('aria-controls','appMenu');
+      btn.setAttribute('aria-expanded','false');
+    } else if (key!=='create') {
+      btn.setAttribute('aria-controls',key==='home'?'mobileComposer':'mobileEvents');
+    }
+    if (key==='menu'||key==='create') btn.setAttribute('aria-haspopup','dialog');
     btn.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[key]+'"/></svg>';
     btn.append(label);
     nav.append(btn);
   }
   document.body.append(nav);
+  window.dispatchEvent(new Event("calendaria:dock-ready"));
+  activatePanel('create');
   let agendaMode='week';
+  let lastAgenda='week';
   function sync(){
     const key=document.body.classList.contains('is-categories-view')?'menu':
-      document.body.dataset.mobilePane==='events'?(agendaMode==='summary'?'summary':'agenda'):'home';
+      document.body.dataset.pane==='events'?(agendaMode==='summary'?'summary':'agenda'):'home';
     for(const btn of nav.children){
       if(btn.dataset.dock===key)btn.setAttribute('aria-current','page');
       else btn.removeAttribute('aria-current');
     }
-    nav.inert=document.body.classList.contains('is-nav-open');
+
   }
-  new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:['class','data-mobile-pane']});
+  new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:['class','data-pane']});
   sync();
   function pane(key){
-    if(document.body.classList.contains('is-categories-view'))document.querySelector('[data-nav="home"]').click();
-    document.querySelector('button[data-mobile-pane="'+key+'"]').click();
+    window.dispatchEvent(new Event('calendaria:workspace'));
+    activatePanel(key);
+    sync();
+    window.scrollTo({top:0,behavior:'instant'});
+  }
+  function recording() {
+    if (!$('voiceBack').disabled) return false;
+    showToast('Termina la grabación antes de cambiar de sección.');
+    $('recordButton').focus();
+    return true;
   }
   function agenda(mode){
+    if (recording()) return;
     pane('events');
     showAgenda(mode);
   }
@@ -117,14 +142,30 @@ export function initExperience(setActiveTab) {
     if(action==='image')$('imageInput').click();
     else $(action==='manual'?'manualTitle':action==='audio'?'recordButton':'aiText').focus();
   }
-  window.addEventListener('calendaria:agenda-mode',e=>{agendaMode=e.detail;sync();});
+  window.addEventListener('calendaria:agenda-mode',e=>{
+    agendaMode=e.detail;
+    if(agendaMode!=='summary') lastAgenda=agendaMode;
+    sync();
+  });
   window.addEventListener('calendaria:open-agenda',e=>agenda(e.detail));
   window.addEventListener('calendaria:create-date',e=>compose('manual',e.detail));
+  window.addEventListener('calendaria:compose',e=>compose(e.detail));
+  document.querySelector('.site-header .brand').addEventListener('click',event=>{
+    if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+    event.preventDefault();
+    nav.querySelector('[data-dock="home"]').click();
+  });
+  nav.addEventListener('click',event=>{
+    if (recording()) event.stopImmediatePropagation();
+  },true);
   nav.onclick=e=>{
     const key=e.target.closest('button')?.dataset.dock;
-    if(key==='menu')$('mobileNavToggle').click();
-    if(key==='home'){pane('create');if(!$('panelManual').classList.contains('is-hidden')||(!$('panelAudio').classList.contains('is-hidden')&&!$('voiceBack').disabled))setActiveTab('ai');}
-    if(key==='agenda'||key==='summary')agenda(key==='agenda'?'week':'summary');
+    if(key==='home'){
+      pane('create');
+      if(!$('panelManual').classList.contains('is-hidden')||!$('panelAudio').classList.contains('is-hidden'))setActiveTab('ai');
+      $('mobileComposer').querySelector('.panel-wrap').scrollTop=0;
+    }
+    if(key==='agenda'||key==='summary')agenda(key==='agenda'?lastAgenda:'summary');
     if(key==='create')openSheet('Crear evento',sheet=>{
       for(const [mode,label] of Object.entries({ai:'Escribir con IA',image:'Adjuntar imagen',audio:'Dictar por voz',manual:'Crear manualmente'})){
         const item=document.createElement('button');

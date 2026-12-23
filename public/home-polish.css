@@ -1,5 +1,5 @@
 /* Keep the signed-in landing view useful at phone heights. */
-.home-date, .home-next[hidden], .home-meet[hidden] { display: none; }
+.home-date, .home-next[hidden], .home-meet[hidden], .composer-hero img, .composer-examples[hidden] { display: none; }
 #panelAi .home-personal {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -10,20 +10,14 @@
 }
 .home-personal .home-date {
   display: block;
-  font-size: .74rem;
+  grid-area: 1 / 2;
+  font-size: .8rem;
   color: var(--entry-muted);
-  margin-bottom: 5px;
+  white-space: nowrap;
 }
 .home-date::first-letter { text-transform: uppercase; }
-.home-personal img {
-  grid-area: 1 / 2 / 4;
-  width: 44px;
-  height: 44px;
-  border-radius: 14px;
-  margin: 0;
-}
 #panelAi .home-personal h2 { font-size: clamp(1.34rem, 6.5vw, 1.83rem); overflow-wrap: anywhere; }
-#panelAi .home-personal p { margin-top: 6px; }
+#panelAi .home-personal p { grid-column:1 / -1; margin-top: 6px; }
 #panelAi .home-loading p {
   width: min(100%, 215px);
   background: linear-gradient(105deg, var(--entry-surface) 30%, var(--entry-line) 50%, var(--entry-surface) 70%);
@@ -31,10 +25,38 @@
   border-radius: 7px;
   color: transparent !important;
 }
-#panelAi:has(#aiText:not(:placeholder-shown)) :is(.home-personal, .composer-examples),
-#panelAi:has(#imagePreview:not(.is-hidden)) :is(.home-personal, .composer-examples) {
+#panelAi:has(#aiText:not(:placeholder-shown), #imagePreview:not(.is-hidden)) :is(.home-personal, .home-next, .example-trigger),
+#panelAi:has(#agendaAnswer:not(:empty)) .home-next {
   display: none;
 }
+.composer-shortcuts {
+  display:flex;
+  align-items:center;
+  justify-content:space-evenly;
+  flex-wrap:wrap;
+  margin:6px 0 -6px;
+}
+.composer-shortcuts #tabManual, .example-trigger {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  padding:0 5px;
+  min-height:44px;
+  width:auto;
+  border:0;
+  color:#3d3e40;
+  background:none;
+  font:600 .82rem/1.3 'DM Sans',sans-serif;
+  cursor:pointer;
+}
+.example-trigger svg { width:17px; height:17px; }
+.composer-shortcuts button:hover { text-decoration:underline; text-underline-offset:4px; }
+#panelAi #aiText:placeholder-shown {
+  height:80px;
+  min-height:68px;
+}
+#panelAi #aiText::placeholder { color:#676662; }
 .home-next {
   margin-top: 16px;
   padding: 14px 16px;
@@ -98,11 +120,16 @@
 html[data-calendar-theme="dark"] .toast.is-success::before { color: #8addb8; }
 @media (max-height: 800px), (max-width: 400px) {
   #panelAi .home-personal { padding: 5px 2px 13px; }
-  .home-personal img { width: 37px; height: 37px; }
   .home-next { margin-top: 12px; padding: 11px 13px; }
   .home-next-meta { margin-bottom: 6px; }
-  #panelAi .composer-examples { margin-top: 12px; }
-  #panelAi .composer-examples button { margin-top: 7px; padding: 9px 12px; min-height: 44px; }
+}
+@media (max-width: 399px) {
+  #panelAi .home-personal { grid-template-columns: minmax(0,1fr); }
+  .home-personal .home-date { grid-area:auto; font-size:.74rem; margin-bottom:3px; }
+  .composer-shortcuts #tabManual, .example-trigger { font-size:.76rem; gap:4px; }
+}
+@media (max-width: 350px) {
+  .example-trigger svg { display:none; }
 }
 @media (prefers-reduced-motion: no-preference) {
   html:not([data-motion="off"]) .home-loading p { animation: home-loading 1.4s linear infinite; }
@@ -112,7 +139,7 @@ html[data-calendar-theme="dark"] .toast.is-success::before { color: #8addb8; }
     transition: transform 150ms ease, background-color 200ms ease, color 200ms ease;
   }
   html:not([data-motion="off"]) :is(.home-meet,.home-next-info,#panelAi button:not(:disabled),#dropZone):active { transform: scale(.97); }
-  html:not([data-motion="off"]) :is(.home-next,.composer-hero,.site-header,.app-sidebar) {
+  html:not([data-motion="off"]) :is(.home-next,.composer-hero,.site-header) {
     transition: color 210ms ease, background-color 210ms ease, border-color 210ms ease;
   }
   html:not([data-motion="off"]) #aiForm:has([aria-busy="true"]) {

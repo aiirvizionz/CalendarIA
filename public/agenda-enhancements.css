@@ -1,17 +1,17 @@
-/* Agenda views share the same controls at narrow desktop and phone widths. */
-#mobileEvents .events-heading-actions { max-width: 100%; align-items: center; }
-#mobileEvents .events-view-switch { flex: 0 1 auto; flex-wrap: wrap; }
 #mobileEvents #weekDays[hidden], #weekView button[hidden], #mobileEvents .event-actions [hidden] { display:none !important; }
-#mobileEvents .events-view-button[aria-pressed="true"] {
-  background: var(--cal-accent,#191a1d) !important;
-  border-color: var(--cal-accent,#191a1d) !important;
-}
 #mobileEvents #weekDays button { touch-action: manipulation; }
-#weekView #timelineToggle { font-size: .74rem; }
-#weekView #timelineToggle[aria-pressed="true"] { font-weight: 700; color: var(--cal-accent,#191a1d); text-decoration: underline; text-underline-offset: 4px; }
-#weekDays [aria-pressed="true"], #weekView:not(:has(#weekDays [aria-pressed="true"])) [aria-current] {
-  background-color: var(--cal-accent,#191a1d);
+#weekView .week-actions:not(:has(button:not([hidden]))) { margin-bottom: 14px; }
+#weekView .week-actions [aria-pressed="false"] {
+  color: var(--cal-accent, #191a1d);
+  font-weight: 600;
 }
+#weekView .week-actions [aria-pressed="true"] { color: #56575b; font-weight: 500; }
+#weekView #weekDays [aria-current]:not([aria-pressed="true"]) {
+  color: var(--cal-accent, #191a1d);
+  background: transparent;
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+#weekView #weekDays [aria-pressed="true"] { background-color: var(--cal-accent, #191a1d); }
 #mobileEvents .events-calendar-day { cursor: pointer; touch-action: manipulation; }
 #mobileEvents .create-at-date {
   min-height: 44px; font: inherit; font-weight: 600; font-size:.82rem; border: 1px solid #0002;
@@ -58,7 +58,3 @@
 html[data-density="compact"] #weekItems { gap:4px; }
 html[data-density="compact"] #weekItems summary > span.week-content { padding-block:6px; }
 html[data-density="compact"] #eventsList .event-card { padding-block:6px; }
-@media (max-width:767px) {
-  /* Summary has a dedicated destination in the bottom navigation. */
-  body.is-authenticated #eventsViewSwitch [data-events-view="summary"] { display:none; }
-}

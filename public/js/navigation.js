@@ -5,21 +5,17 @@ const NAV_REMINDER_KEY = 'calendaria:default-reminders';
 const NAV_ALLOWED_REMINDERS = [10, 60, 360, 1440, 10080];
 const NAV_REMINDER_LABELS = {10:'10 minutos',60:'1 hora',360:'6 horas',1440:'1 día',10080:'1 semana'};
 const NAV_ICONS = {
-  home: '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
-  profile: '<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>',
   categories: '<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
-  theme: '<path d="M12 3a9 9 0 1 0 9 9c-5 2-11-4-9-9Z"/>',
   moon: '<path d="M20.9 13.2A9 9 0 0 1 10.8 3.1a9 9 0 1 0 10.1 10.1Z"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/>' ,
   settings: '<path d="M10 3h4l.6 2.4 2 .9 2.2-.9 2 3.4-1.7 1.8v2.8l1.7 1.8-2 3.4-2.2-.9-2 .9L14 21h-4l-.6-2.4-2-.9-2.2.9-2-3.4 1.7-1.8v-2.8L3.2 8.8l2-3.4 2.2.9 2-.9L10 3z"/><circle cx="12" cy="12" r="3"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2.4-3 4M12 17h.01"/>',
   logout: '<path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5M9 12h12m-5-5 5 5-5 5"/>',
   login: '<path d="M14 4h5a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-5M3 12h12m-5-5 5 5-5 5"/>',
-  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>'
 };
 const navState = { session: {authenticated:false,integrations:null}, view:'home', theme:'dark', media: null, returnFocus:null };
 function navSvg(name) {
-  return '<svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true">' + (NAV_ICONS[name] || NAV_ICONS.home) + '</svg>';
+  return '<svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true">' + (NAV_ICONS[name] || '') + '</svg>';
 }
 function safeLocalGet(key) { try { return window.localStorage.getItem(key); } catch { return null; } }
 function safeLocalSet(key, value) { try { window.localStorage.setItem(key,value); } catch { /* Preferences remain usable for this tab. */ } }
@@ -36,7 +32,7 @@ function effectiveDarkTheme() {
   return navState.theme==='oled' || navState.theme==='dark' || (navState.theme==='system' && Boolean(navState.media?.matches));
 }
 function updateThemeButton(isDark) {
-  const button=document.querySelector('#appSidebar [data-nav="theme"]');
+  const button=document.querySelector('#appMenu [data-nav="theme"]');
   if(!button)return;
   const target=isDark?'Claro':'Oscuro';
   const label='Cambiar a tema '+target.toLowerCase();
@@ -76,7 +72,7 @@ function setModal(content) {
 function openModal(type) {
   const dialog=document.getElementById('navOverlay');
   if(!dialog)return;
-  navState.returnFocus=document.activeElement;
+  navState.returnFocus=document.getElementById('menuTrigger');
   if(type==='settings'){
     const reminders=readReminderDefaults();
     setModal(modalHeader('Personaliza tu experiencia','Configuración')+
@@ -99,39 +95,30 @@ function openModal(type) {
       '<details open><summary>1. Agregar un evento manualmente</summary><p>Escribe el título, selecciona fecha y hora, elige una categoría y configura los avisos. Pulsa Guardar evento para enviarlo a Google Calendar.</p><button type="button" class="nav-action" data-nav-help-tab="manual">Abrir formulario manual</button></details>'+
       '<details><summary>2. Crear con texto o imagen</summary><p>Describe una actividad o adjunta una captura. Inicia sesión con Google para usar Gemini. La IA propone los datos del evento; revísalos y confírmalos antes de guardar.</p><button type="button" class="nav-action" data-nav-help-tab="ai">Abrir texto o imagen</button></details>'+
       '<details><summary>3. Crear con la voz</summary><p>Pulsa el micrófono y menciona el evento, fecha y hora. Termina la grabación y revisa los datos que propone la IA.</p><button type="button" class="nav-action" data-nav-help-tab="audio">Abrir voz</button></details>'+
-      '<details><summary>4. Consultar y actualizar tu agenda</summary><p>Tus eventos próximos aparecen en el panel de Google Calendar. Usa el botón de actualizar para sincronizar o abre un evento en Google Calendar.</p></details>'+
-      '<details><summary>5. Organizar con categorías</summary><p>Abre Categorías en el menú lateral para cambiar nombres y colores. Guarda los cambios para aplicarlos a nuevos eventos.</p><button type="button" class="nav-action" data-nav-open-categories>Ir a Categorías</button></details>'+
+      '<details><summary>4. Consultar y actualizar tu agenda</summary><p>Pulsa Agenda en la barra inferior. El selector permite alternar entre semana, cronología, lista y mes. Pulsa Resumen para ver tu actividad semanal.</p></details>'+
+      '<details><summary>5. Organizar con categorías</summary><p>Pulsa Menú en la barra inferior y elige Categorías para cambiar nombres y colores. Guarda los cambios para aplicarlos a nuevos eventos.</p><button type="button" class="nav-action" data-nav-open-categories>Ir a Categorías</button></details>'+
       '<details><summary>6. Solucionar una sesión caducada</summary><p>Si Google revoca la autorización, CalendarIA cerrará la conexión caducada. Vuelve a conectar Google desde el botón de inicio de sesión.</p></details>'+
       '</div>');
   }
   if(!dialog.open)dialog.showModal();
   document.getElementById('navOverlay').querySelector('.nav-close')?.focus();
 }
-function validPhoto(value){try{const url=new URL(value);return url.protocol==='https:';}catch{return false;}}
-function closeModal(){const dialog=document.getElementById('navOverlay');if(dialog?.open)dialog.close();}
-function setMobileOpen(open) {
-  document.body.classList.toggle('is-nav-open',open);
-  const toggle=document.getElementById('mobileNavToggle');
-  if(toggle){
-    toggle.setAttribute('aria-expanded',String(open));
-    toggle.setAttribute('aria-label',open?'Cerrar menú':'Abrir menú');
-  }
-  const sidebar=document.getElementById('appSidebar');
-  const hidden=window.matchMedia('(max-width: 767px)').matches&&!open;
-  if(hidden&&document.activeElement?.closest?.('#appSidebar'))toggle?.focus();
-  if(sidebar){sidebar.inert=hidden;sidebar.setAttribute('aria-hidden',String(hidden));}
-  if(open)window.setTimeout(()=>{if(document.body.classList.contains('is-nav-open'))document.getElementById('mobileDrawerClose')?.focus();},160);
+function closeModal() {
+  const dialog = document.getElementById('navOverlay');
+  if (dialog?.open) dialog.close();
+}
+function closeMenu() {
+  const menu = document.getElementById('appMenu');
+  if (menu.open) menu.close();
 }
 function goView(view, syncHistory = true) {
-  // The URL is authoritative. Unsaved drafts stay in this tab.
   navState.view=view;
   document.body.classList.toggle('is-categories-view',view==='categories');
-  document.querySelectorAll('#appSidebar [data-nav]').forEach(btn=>btn.classList.toggle('is-active',btn.dataset.nav===view));
   if(syncHistory){
     const path=view==='categories'?'/categorias':'/';
     if(window.location.pathname!==path)window.history.pushState({calendariaView:view},'',path+window.location.search);
   }
-  setMobileOpen(false);
+  closeMenu();
   window.scrollTo({top:0,behavior:'auto'});
 }
 function readReminderDefaults(){
@@ -156,85 +143,93 @@ async function disconnectGoogle(){
     closeModal();window.location.assign('/?disconnected=1');
   }catch(err){notify(err.message,'error');}
 }
-function navigate(action){
-  if(action==='profile'){
-    document.querySelector('#appSidebar [data-nav="profile"]')?.classList.toggle('is-profile-revealed');
-    return;
-  }
-  if(action==='theme'){toggleTheme();return;}
-  if(action==='home'||action==='categories'){goView(action);if(action==='home')document.querySelector('button[data-mobile-pane=create]')?.click();return;}
-  setMobileOpen(false);
-  if(action==='logout'){
-    if(!navState.session.authenticated){document.getElementById('authButton')?.click();return;}
-    document.getElementById('authButton')?.click();
-    goView('home');
-    return;
-  }
-  openModal(action);
-}
-function updateSession(session){
-  navState.session=session||{authenticated:false,integrations:null};
-  const logoutBtn=document.querySelector('#appSidebar [data-nav="logout"]');
-  const logoutLabel=navState.session.authenticated?'Cerrar sesión':'Conectar Google';
-  if(logoutBtn){
-    logoutBtn.setAttribute('aria-label',logoutLabel);
-    logoutBtn.title=logoutLabel;
-    logoutBtn.innerHTML=navSvg(navState.session.authenticated?'logout':'login')+'<span class="nav-caption" aria-hidden="true">'+logoutLabel+'</span>';
-  }
-  const user=navState.session.user||{};
-  const profileLabel='Perfil: '+(navState.session.authenticated?(user.email||'Correo no disponible'):'Sin sesión activa');
-  const profile=document.querySelector('#appSidebar [data-nav="profile"]');
-  if(profile){
-    profile.setAttribute('aria-label',profileLabel);
-    profile.removeAttribute('title');
-    const caption=profile.querySelector('.nav-caption');
-    if(caption)caption.textContent=profileLabel;
-  }
-  const chip=document.getElementById('userChip');
-  if(chip)chip.title=profileLabel;
-  const avatar=document.getElementById('navProfileAvatar');
-  const fallback=document.getElementById('navAvatarFallback');
-  if(avatar&&fallback){
-    if(navState.session.authenticated&&validPhoto(user.picture)){
-      avatar.src=user.picture;avatar.classList.remove('is-hidden');fallback.classList.add('is-hidden');
-    }else{
-      avatar.removeAttribute('src');avatar.classList.add('is-hidden');
-      fallback.textContent=(user.name||user.email||'?').slice(0,1).toUpperCase();
-      fallback.classList.remove('is-hidden');
-    }
+function navigate(action) {
+  if (action==='theme') { toggleTheme(); return; }
+  closeMenu();
+  if (action==='categories') {
+    goView('categories');
+    const back = document.getElementById('eventCategoriesBackButton');
+    const target = back?.getClientRects().length ? back : document.getElementById('eventCategoriesTitle');
+    target?.focus({preventScroll:true});
+  } else if (action==='logout') {
+    document.getElementById('authButton').click();
+  } else if (action==='settings' || action==='help') {
+    openModal(action);
   }
 }
 
-function initNavigation(){
-  if(document.getElementById('appSidebar'))return;
-  const logo='/assets/calendaria-logo.svg';
-  const nav='<nav id="appSidebar" class="app-sidebar" aria-label="Menú de CalendarIA">'+
-    '<div class="nav-group"><button class="nav-brand" type="button" data-nav="home" title="CalendarIA, inicio" aria-label="Ir al inicio"><img width="43" height="43" src="'+logo+'" alt=""></button>'+
-    navButton('home','Inicio')+navButton('profile','Perfil')+navButton('categories','Categorías')+
-    '<div class="nav-divider"></div>'+navButton('theme','Tema')+navButton('settings','Configuración')+'</div>'+
-    '<div class="nav-group">'+navButton('help','Centro de ayuda')+navButton('logout','Cerrar sesión')+'</div>'+
-    '<button id="mobileDrawerClose" class="mobile-drawer-close" type="button" aria-label="Cerrar menú"><svg width="23" height="23" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button></nav><div id="navScrim" class="nav-scrim" aria-hidden="true"></div>'+
-    '<dialog id="navOverlay" class="nav-overlay" aria-labelledby="navModalTitle"><div id="navModalContent"></div></dialog>';
-  document.body.insertAdjacentHTML('afterbegin',nav);
-  updateThemeButton(effectiveDarkTheme());
-  const profileIcon=document.querySelector('#appSidebar [data-nav="profile"] svg');
-  if(profileIcon){
-    profileIcon.insertAdjacentHTML('afterend','<img width="30" height="30" id="navProfileAvatar" class="nav-avatar is-hidden" alt="" referrerpolicy="no-referrer"><span id="navAvatarFallback" class="nav-avatar-fallback is-hidden">?</span>');
-    profileIcon.classList.add('is-hidden');
+function updateSession(session) {
+  navState.session = session || {authenticated:false,integrations:null};
+  const {authenticated,user} = navState.session;
+  const email = document.getElementById('menuEmail');
+  if (email) email.textContent = authenticated && user?.name ? user.email || '' : '';
+  const button = document.querySelector('#appMenu [data-nav="logout"]');
+  if (button) {
+    const label = authenticated ? 'Cerrar sesión' : 'Conectar Google';
+    button.setAttribute('aria-label',label);
+    button.title = label;
+    button.innerHTML = navSvg(authenticated ? 'logout' : 'login') + '<span>' + label + '</span>';
+    button.classList.toggle('sign-out', Boolean(authenticated));
   }
-  const mobileButton=document.createElement('button');
-  mobileButton.type='button';mobileButton.className='mobile-nav-toggle';mobileButton.id='mobileNavToggle';
-  mobileButton.setAttribute('aria-label','Abrir menú');mobileButton.setAttribute('aria-expanded','false');
-  mobileButton.setAttribute('aria-controls','appSidebar');mobileButton.innerHTML=navSvg('menu');
-  document.querySelector('.site-header')?.prepend(mobileButton);
-  mobileButton.addEventListener('click',()=>setMobileOpen(!document.body.classList.contains('is-nav-open')));
-  document.getElementById('mobileDrawerClose')?.addEventListener('click',()=>setMobileOpen(false));
-  document.getElementById('navScrim').addEventListener('click',()=>setMobileOpen(false));
-  document.getElementById('appSidebar').addEventListener('click',(event)=>{
-    const btn=event.target.closest('button[data-nav]');if(btn)navigate(btn.dataset.nav);
+}
+
+function onHistoryChange() {
+  closeModal();
+  if (window.location.pathname === '/categorias' && document.getElementById('voiceBack')?.disabled) {
+    // Keep Stop reachable when the browser navigates inside the app during dictation.
+    window.history.replaceState({calendariaView:'home'}, '', '/' + window.location.search);
+    document.getElementById('recordButton')?.focus();
+    notify('Termina la grabación antes de cambiar de sección.');
+    return;
+  }
+  goView(window.location.pathname==='/categorias'?'categories':'home',false);
+}
+
+function initNavigation(){
+  const menu = document.getElementById('appMenu');
+  const trigger = document.getElementById('menuTrigger');
+  document.getElementById('menuActions').innerHTML =
+    navButton('categories','Categorías') + navButton('settings','Configuración') +
+    navButton('theme','Tema') + navButton('help','Centro de ayuda') +
+    navButton('logout','Cerrar sesión');
+  updateThemeButton(effectiveDarkTheme());
+  trigger.addEventListener('click', () => {
+    if (menu.open) return closeMenu();
+    menu.querySelector('details').open = false;
+    menu.showModal();
+    menu.scrollTop = 0;
+    trigger.setAttribute('aria-expanded','true');
+    menu.querySelector('[data-menu-close]').focus({preventScroll:true});
+  });
+  menu.addEventListener('close', () => {
+    trigger.setAttribute('aria-expanded','false');
+    if (document.activeElement === document.body) trigger.focus({preventScroll:true});
+  });
+  menu.addEventListener('click', event => {
+    if (event.target === menu) {
+      const box = menu.getBoundingClientRect();
+      if (event.clientX < box.left || event.clientX > box.right ||
+          event.clientY < box.top || event.clientY > box.bottom) closeMenu();
+      return;
+    }
+    if (event.target.closest('[data-menu-close]')) return closeMenu();
+    const item = event.target.closest('[data-nav]');
+    if (item) navigate(item.dataset.nav);
+  });
+  let startY;
+  const handle = menu.querySelector('.menu-header');
+  handle.addEventListener('touchstart', e => { startY = e.touches[0].clientY; }, {passive:true});
+  handle.addEventListener('touchend', e => {
+    if (e.changedTouches[0].clientY - startY > 60) closeMenu();
+  }, {passive:true});
+  window.addEventListener('calendaria:workspace', () => {
+    if (navState.view === 'categories') goView('home');
   });
   const dialog=document.getElementById('navOverlay');
-  dialog.addEventListener('close',()=>{const target=navState.returnFocus;navState.returnFocus=null;target?.focus?.();});
+  dialog.addEventListener('close',()=>{
+    if (document.activeElement === document.body) navState.returnFocus?.focus({preventScroll:true});
+    navState.returnFocus=null;
+  });
   dialog.addEventListener('click',(event)=>{
     if(event.target===dialog){closeModal();return;}
     const btn=event.target.closest('button');if(!btn)return;
@@ -248,34 +243,19 @@ function initNavigation(){
       safeLocalSet(NAV_REMINDER_KEY,JSON.stringify(values));applyReminderDefaults();closeModal();notify('Preferencias guardadas','success');return;
     }
     if(btn.hasAttribute('data-nav-disconnect')){disconnectGoogle();return;}
-    if(btn.hasAttribute('data-nav-open-categories')){closeModal();goView('categories');return;}
+    if(btn.hasAttribute('data-nav-open-categories')){closeModal();navigate('categories');return;}
     const tab=btn.getAttribute('data-nav-help-tab');
-    if(tab){closeModal();goView('home');document.querySelector('button[data-mobile-pane=create]')?.click();document.querySelector('[data-tab="'+tab+'"]')?.click();}
+    if(tab){closeModal();window.dispatchEvent(new CustomEvent('calendaria:compose',{detail:tab}));}
   });
-  document.addEventListener('pointerdown',event=>{
-    if(!event.target.closest('[data-nav="profile"]'))document.querySelector('[data-nav="profile"]')?.classList.remove('is-profile-revealed');
-  });
-  document.addEventListener('keydown',event=>{
-    if(event.key==='Escape')document.querySelector('[data-nav="profile"]')?.classList.remove('is-profile-revealed');
-    if(event.key==='Escape'&&document.body.classList.contains('is-nav-open'))setMobileOpen(false);
-  });
-  window.addEventListener('popstate',()=>{
-    if(!document.getElementById('navOverlay')?.open)setMobileOpen(false);
-    goView(window.location.pathname==='/categorias'?'categories':'home',false);
-  });
-  window.matchMedia('(max-width: 767px)').addEventListener('change',()=>setMobileOpen(false));
-  setMobileOpen(false);
+  window.addEventListener('popstate', onHistoryChange);
   updateSession(navState.session);
   applyReminderDefaults();
   goView(window.location.pathname==='/categorias'?'categories':'home',false);
 }
 window.addEventListener('calendaria:session-updated',event=>{
   updateSession(event.detail);
-
 });
 window.addEventListener('calendaria:session-expired',()=>{
   updateSession({authenticated:false,integrations:navState.session.integrations});
-
 });
-if(document.readyState==='loading')window.addEventListener('DOMContentLoaded',initNavigation,{once:true});
-else initNavigation();
+window.addEventListener('calendaria:dock-ready', initNavigation, {once:true});

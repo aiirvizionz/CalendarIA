@@ -2,7 +2,7 @@ import { prefs } from './preferences.js';
 import { GOOGLE_COLOR_HEX } from './google-colors.mjs';
 import { agendaForDay } from './events-view-ui.js';
 
-const dayFormat = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'long', weekday: 'long' });
+const dayFormat = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', weekday: 'short' });
 const shortDay = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short' });
 const localDay = date => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
 const nextDay = date => new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1);
@@ -103,7 +103,12 @@ function initGreeting() {
     const candidates = (days || events).map(appointment).filter(item => item.end > now && Number.isFinite(+item.start));
     const count = day => candidates.filter(item => localDay(item.start) === day).length;
     const formatCount = n => n + (n === 1 ? ' evento' : ' eventos');
-    subtitle.textContent = 'Hoy ' + formatCount(count(today)) + ' · Mañana ' + formatCount(count(tomorrow));
+    const todayCount = count(today);
+    const tomorrowCount = count(tomorrow);
+    subtitle.textContent = todayCount || tomorrowCount
+      ? [todayCount ? formatCount(todayCount) + ' hoy' : 'Sin eventos hoy',
+         tomorrowCount ? formatCount(tomorrowCount) + ' mañana' : 'Sin eventos mañana'].join(' · ')
+      : 'Sin eventos para hoy ni mañana';
     const ordered = candidates.sort((a,b) => a.start - b.start);
     const next = ordered.find(item => !item.allDay && localDay(item.start) <= today)
       || ordered[0] || events.map(appointment).find(item => item.end > now);
@@ -130,7 +135,7 @@ function initGreeting() {
     try {
       const responses = await Promise.all([agendaForDay(now), agendaForDay(nextDay(now))]);
       if (tick !== generation) return;
-      days = responses.flat();
+      days = [...new Map(responses.flat().map(event => [event.id,event])).values()];
       render();
     } catch { /* The upcoming list remains useful when the month request fails. */ }
   }
