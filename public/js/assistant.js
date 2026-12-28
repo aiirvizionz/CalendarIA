@@ -1,5 +1,5 @@
 import { prefs } from './preferences.js';
-import { interpret, fold, dayKey, offset, intent } from './interpret.mjs';
+import { interpret, fold, dayKey, offset, intent, requestedMinutes } from './interpret.mjs';
 import { openSheet } from './experience.js';
 import { openEventEditor } from './event-editor.js';
 import { freeSlots } from './availability.js';
@@ -54,7 +54,7 @@ function installExamples(ask) {
   tools.append(manual);
   // Use the existing example handlers so they fill the draft without submitting it.
   const samples = [...examples.querySelectorAll('[data-example]')];
-  const prompts = ['¿Qué tengo mañana?', 'Busca una hora libre esta semana'];
+  const prompts = ['¿Qué tengo mañana?', 'Busca media hora libre esta semana'];
   examples.hidden = true;
   const trigger = button(tools,'Ejemplos', () => {
     openSheet('Ejemplos', dialog => {
@@ -195,8 +195,7 @@ export function initAssistant(getSession,upcoming) {
     say('Consultando tu calendario…');
     try {
       if(kind==='free'){
-        const duration=query.match(/(\d+)\s*(horas?|minutos?|min)\b/);
-        const minutes=duration?Number(duration[1])*(duration[2][0]==='h'?60:1):60;
+        const minutes=requestedMinutes(query);
         if(minutes<1||minutes>1440){say('Elige una duración de 1 a 1440 minutos.');return true;}
         const options=[];
         for(const day of dates){

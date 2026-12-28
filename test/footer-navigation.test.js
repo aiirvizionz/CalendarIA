@@ -50,12 +50,20 @@ test('legal pages share the CalendarIA theme palette and saved preference', () =
   for (const page of [privacy, terms]) {
     assert.match(page, /<html[^>]*data-calendar-theme="dark"/);
     assert.match(page, /<script src="\/js\/legal-theme\.js"><\/script>/);
-    assert.match(page, /href="\/privacy-dark\.css\?v=2"/);
+    assert.match(page, /href="\/privacy-dark\.css\?v=3"/);
     assert.doesNotMatch(page, /class="ambient /);
   }
-  assert.match(style, /html\[data-calendar-theme="dark"\]/);
-  assert.match(style, /#f6f2ed/);
-  assert.match(style, /#f5f2ed/);
+  const shared = fs.readFileSync(path.join(root, 'public', 'visual.css'), 'utf8');
+  assert.ok(shared.includes('html[data-calendar-theme="dark"]'));
+  assert.ok(shared.includes('--paper: #161d2c'));
+  assert.ok(shared.includes('--paper: #fff'));
+  assert.ok(style.includes('background: var(--paper)'));
+  for (const page of [privacy, terms]) {
+    assert.ok(page.includes('href="/visual.css"'));
+    const links = [...page.matchAll(/href="#(seccion-\d+)"/g)];
+    assert.equal(links.length, page.match(/<h2>/g).length);
+    for (const [, id] of links) assert.ok(page.includes('id="' + id + '"'));
+  }
   assert.match(style, /\.policy-card/);
   assert.match(themeScript, /calendaria:theme/);
   assert.match(themeScript, /prefers-color-scheme: dark/);

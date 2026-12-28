@@ -1,286 +1,36 @@
-/* Shared legal-page design. Match CalendarIA's neutral surfaces and stored theme. */
-:root {
-  color-scheme: light;
-  --legal-canvas: linear-gradient(180deg, #f8f7f4, #f1efec);
-  --legal-canvas-text: #181a1c;
-  --legal-canvas-muted: #50565e;
-  --legal-canvas-border: rgba(24, 26, 28, 0.17);
-  --legal-card: #f5f2ed;
-  --legal-card-text: #181a1c;
-  --legal-card-muted: #62636a;
-  --legal-card-border: rgba(33, 35, 40, 0.11);
-  --legal-card-divider: rgba(33, 35, 40, 0.12);
-  --legal-card-soft: #e8e6e1;
-  --legal-link: #236452;
-  --legal-link-hover: #174936;
-  --legal-note-bg: rgba(37, 132, 104, 0.09);
-  --legal-note-border: rgba(37, 132, 104, 0.22);
-  --legal-shadow: 0 24px 70px rgba(31, 28, 24, 0.12);
-  --max-width: 1220px;
+.policy-shell {
+  width: min(1110px, 90%);
+  margin: clamp(12px, 4vw, 56px) auto;
+  display: grid;
+  grid-template-columns: minmax(210px, 26%) minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(18px, 5vw, 68px);
 }
-
-html[data-calendar-theme="dark"] {
-  color-scheme: dark;
-  --legal-canvas:
-    radial-gradient(circle at 18% -8%, rgba(255, 255, 255, 0.065), transparent 28%),
-    radial-gradient(circle at 84% 14%, rgba(202, 190, 178, 0.06), transparent 30%),
-    linear-gradient(180deg, #0c0d10 0%, #07080a 100%);
-  --legal-canvas-text: #f3f1ee;
-  --legal-canvas-muted: #b2b1ae;
-  --legal-canvas-border: rgba(255, 255, 255, 0.16);
-  --legal-card: linear-gradient(145deg, #f6f2ed, #eae5df);
-  --legal-card-text: #15161a;
-  --legal-card-muted: #565960;
-  --legal-card-border: rgba(255, 255, 255, 0.12);
-  --legal-card-divider: rgba(20, 21, 24, 0.13);
-  --legal-card-soft: #dedbd6;
-  --legal-link: #205945;
-  --legal-link-hover: #143f32;
-  --legal-note-bg: rgba(38, 122, 96, 0.09);
-  --legal-note-border: rgba(38, 122, 96, 0.23);
-  --legal-shadow: 0 34px 90px rgba(0, 0, 0, 0.42);
+.policy-card, .contents {
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  padding: clamp(20px, 5vw, 64px);
+  border-radius: 26px;
+  box-shadow: var(--lift);
 }
-
-* { box-sizing: border-box; }
-
-html {
-  min-width: 320px;
-  background: #f5f4f1;
-  scroll-behavior: smooth;
-}
-
-html[data-calendar-theme="dark"] { background: #08090b; }
-
-body {
-  margin: 0;
-  min-width: 320px;
-  min-height: 100vh;
-  overflow-x: hidden;
-  background: var(--legal-canvas);
-  color: var(--legal-canvas-text);
-  font-family: "DM Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  line-height: 1.6;
-  -webkit-font-smoothing: antialiased;
-}
-
-html[data-calendar-theme="dark"] body::before {
-  content: "";
-  position: fixed;
-  inset: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 18px;
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.6);
-  pointer-events: none;
-  z-index: -1;
-}
-
-a { text-underline-offset: 3px; }
-
-.policy-header, .policy-shell {
-  width: min(calc(100% - 64px), var(--max-width));
-  margin-inline: auto;
-}
-
-.policy-header {
-  min-height: 86px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-}
-
-.brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--legal-canvas-text);
-  font-size: 0.92rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  text-decoration: none;
-}
-
-.brand-logo {
-  display: block;
-  width: 38px;
-  height: 38px;
-  flex: none;
-  border-radius: 12px;
-  box-shadow: 0 9px 24px rgba(0, 0, 0, 0.14);
-}
-
-.brand-accent { color: inherit; }
-
-.back-link {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 42px;
-  padding: 9px 15px;
-  border: 1px solid var(--legal-canvas-border);
-  border-radius: 12px;
-  background: rgba(128, 128, 128, 0.055);
-  color: var(--legal-canvas-text);
-  font-size: 0.84rem;
-  font-weight: 600;
-  text-decoration: none;
-  transition: background 160ms ease, border-color 160ms ease;
-}
-
-.back-link:hover { background: rgba(128, 128, 128, 0.13); }
-
-.policy-shell { padding: 4px 0 24px; }
-
-.policy-card {
-  padding: clamp(26px, 4.8vw, 62px);
-  border: 1px solid var(--legal-card-border);
-  border-radius: 18px;
-  background: var(--legal-card);
-  color: var(--legal-card-text);
-  box-shadow: var(--legal-shadow);
-}
-
-.policy-hero {
-  padding-bottom: clamp(25px, 3vw, 36px);
-  border-bottom: 1px solid var(--legal-card-divider);
-}
-
-.eyebrow {
-  margin: 0 0 12px;
-  color: var(--legal-card-muted);
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-
-.policy-card h1, .policy-card h2, .policy-card h3 {
-  margin: 0;
-  color: var(--legal-card-text);
-}
-
-.policy-card h1 {
-  max-width: 780px;
-  font-size: clamp(2.5rem, 4.8vw, 3.85rem);
-  line-height: 1.03;
-  letter-spacing: -0.052em;
-  text-wrap: balance;
-}
-
-.policy-hero .lead {
-  max-width: 780px;
-  margin: 18px 0 0;
-  color: var(--legal-card-muted);
-  font-size: clamp(0.98rem, 1.5vw, 1.1rem);
-  line-height: 1.75;
-}
-
-.policy-hero .updated {
-  margin: 17px 0 0;
-  color: var(--legal-card-muted);
-  font-size: 0.82rem;
-  font-weight: 600;
-}
-
-.policy-card > section {
-  padding: 29px 0;
-  border-bottom: 1px solid var(--legal-card-divider);
-}
-
-.policy-card > section:last-of-type { border-bottom: 0; }
-
-.policy-card h2 {
-  margin-bottom: 13px;
-  font-size: clamp(1.24rem, 2.25vw, 1.58rem);
-  line-height: 1.3;
-  letter-spacing: -0.035em;
-}
-
-.policy-card h3 {
-  margin: 25px 0 9px;
-  font-size: 1.02rem;
-  line-height: 1.4;
-  letter-spacing: -0.018em;
-}
-
-.policy-card p, .policy-card ul {
-  max-width: 90ch;
-  color: var(--legal-card-muted);
-  font-size: 0.94rem;
-  line-height: 1.77;
-}
-
-.policy-card p { margin: 10px 0; }
-
-.policy-card strong { color: var(--legal-card-text); }
-
-.policy-card ul {
-  margin: 12px 0 16px;
-  padding-left: 1.4rem;
-}
-
-.policy-card li { margin: 7px 0; }
-.policy-card li::marker { color: var(--legal-card-muted); }
-
-.policy-card a {
-  color: var(--legal-link);
-  font-weight: 600;
-  text-decoration-thickness: 1px;
-}
-
-.policy-card a:hover { color: var(--legal-link-hover); }
-
-.policy-card code {
-  padding: 2px 6px;
-  border: 1px solid var(--legal-card-divider);
-  border-radius: 6px;
-  background: var(--legal-card-soft);
-  color: var(--legal-card-text);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.9em;
-  overflow-wrap: anywhere;
-}
-
-.limited-use-note {
-  margin-top: 15px;
-  padding: 22px 24px;
-  border: 1px solid var(--legal-note-border);
-  border-radius: 15px;
-  background: var(--legal-note-bg);
-}
-
-.limited-use-note strong { color: var(--legal-card-text); }
-.limited-use-note p { margin-bottom: 0; }
-
-:focus-visible {
-  outline: 3px solid #258468;
-  outline-offset: 4px;
-}
-
-@media (max-width: 620px) {
-  .policy-header, .policy-shell {
-    width: min(calc(100% - 28px), var(--max-width));
-  }
-  .policy-header { min-height: 76px; gap: 12px; }
-  .brand { font-size: 0.88rem; }
-  .brand-logo { width: 36px; height: 36px; }
-  .back-link { min-height: 40px; padding: 9px 11px; font-size: 0.77rem; }
-  .policy-shell { padding-top: 4px; }
-  .policy-card { padding: 27px 22px; border-radius: 18px; }
-  .policy-card > section { padding: 25px 0; }
-  .policy-card p, .policy-card ul { font-size: 0.91rem; }
-  .limited-use-note { padding: 18px; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto; }
-  .back-link { transition: none; }
-}
-
-@media print {
-  html, body { background: #fff !important; color: #111 !important; }
-  body::before { display: none; }
-  .back-link, .calendar-footer { display: none !important; }
-  .policy-card { border: 0; box-shadow: none; padding: 0; background: #fff; }
-  .policy-card > section { break-inside: avoid; }
+.policy-card h1, .policy-card h2 { letter-spacing: -.042em; line-height: 1.14; text-wrap: balance; }
+.policy-card h1 { font-size: clamp(2rem, 5vw, 3.6rem); margin: .35em 0; }
+.policy-card h2 { font-size: clamp(1.32rem, 3vw, 1.75rem); margin: 0 0 18px; }
+.policy-card p, .policy-card li { line-height: 1.8; color: var(--quiet); }
+.policy-card strong { color: var(--ink); }
+.policy-card .eyebrow { letter-spacing: .12em; font-size: .75rem; text-transform: uppercase; color: var(--link); font-weight: 700; margin: 0; }
+.policy-card .updated { font-size: .85rem; }
+.policy-card section { border-top: 1px solid var(--rule); padding-top: 32px; margin-top: 32px; scroll-margin-top: 24px; }
+.policy-card section:target h2, .policy-card a, .contents a:hover { color: var(--link); }
+.policy-card ul { padding-left: 1.3em; }
+.policy-card li + li { margin-top: 10px; }
+.limited-use-note { background: var(--soft); border-radius: 16px; padding: 16px; }
+.to-top { display: inline-block; padding: 16px 0; }
+.contents { padding: 14px 20px; border-radius: 20px; position: sticky; top: 18px; max-height: 88dvh; overflow-y: auto; }
+.contents summary { padding: 10px 0; font-weight: 700; cursor: pointer; }
+.contents ol { padding-left: 1.4em; margin: 4px 0; font-size: .9rem; color: var(--quiet); }
+.contents a { color: inherit; text-decoration: none; padding: 10px 0; display: block; }
+@media(max-width: 850px) {
+  .policy-shell { display: flex; flex-direction: column; align-items: stretch; }
+  .contents { position: static; padding-block: 4px; max-height: none; }
 }

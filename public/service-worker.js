@@ -1,6 +1,6 @@
 'use strict';
 // Network-first navigation. Never persist API requests, sessions or calendar data.
-const OFFLINE_CACHE='calendaria-offline-v2';
+const OFFLINE_CACHE='calendaria-offline-v3';
 self.addEventListener('install',event=>event.waitUntil(caches.open(OFFLINE_CACHE).then(cache=>cache.addAll([new Request('/offline.html',{cache:'reload'}),new Request('/offline.css',{cache:'reload'})])).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
   for(const key of await caches.keys())if(key.startsWith('calendaria-')&&key!==OFFLINE_CACHE)await caches.delete(key);

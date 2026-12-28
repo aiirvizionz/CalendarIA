@@ -64,7 +64,7 @@ function enhanceRow(row) {
   const controls = document.createElement('div');
   controls.className = 'category-mobile-controls';
   handle.title = 'Arrastra para reordenar la categoría';
-  handle.setAttribute('aria-label', 'Arrastra para reordenar la categoría');
+  handle.setAttribute('aria-label', 'Reordenar ' + (nameInput.value || 'categoría') + ' con las flechas o arrastrando');
   handle.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 8h14M5 12h14M5 16h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
   const up = mobileCategoryButton('category-mobile-move-up', 'Subir ' + nameInput.value, '↑');
   const down = mobileCategoryButton('category-mobile-move-down', 'Bajar ' + nameInput.value, '↓');
@@ -76,7 +76,9 @@ function enhanceRow(row) {
     window.setTimeout(() => {
       const targetRow = [...document.querySelectorAll('#eventCategoriesList .event-category-row')]
         .find((item) => item.dataset.draftId === categoryId);
-      targetRow?.querySelector(direction === 'up' ? '.category-mobile-move-up' : '.category-mobile-move-down')?.focus();
+      const target = targetRow?.querySelector(direction === 'up' ? '.category-mobile-move-up' : '.category-mobile-move-down');
+      if (target?.disabled) targetRow.querySelector('.event-category-drag-handle')?.focus();
+      else target?.focus();
     }, 0);
   };
   up.addEventListener('click', () => move('up'));
@@ -116,6 +118,7 @@ function enhanceRow(row) {
     const label = nameInput.value.trim() || 'Sin nombre';
     title.textContent = label;
     summary.setAttribute('aria-label', 'Editar categoría ' + label);
+    handle.setAttribute('aria-label', 'Reordenar ' + label + ' con las flechas o arrastrando');
     up.setAttribute('aria-label', 'Subir ' + label);
     down.setAttribute('aria-label', 'Bajar ' + label);
     remove.setAttribute('aria-label', 'Eliminar ' + label);

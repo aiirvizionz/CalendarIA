@@ -49,6 +49,16 @@ export function interpret(raw,now=new Date()){
   }
   return result;
 }
+// Length of a requested free slot. Keep a missing duration distinct from zero.
+export function requestedMinutes(raw) {
+  const duration = fold(raw).match(/\b(\d+(?:[.,]\d+)?|una?|dos|tres|media)\s*(horas?|h|minutos?|min)\b(\s+y\s+media\b)?/);
+  if (!duration) return 60;
+  const [, amount, unit, half] = duration;
+  const n = ({ un: 1, una: 1, dos: 2, tres: 3, media: .5 })[amount] ?? Number(amount.replace(',', '.'));
+  const minutes = unit[0] === 'h' ? n * 60 + (half ? 30 : 0) : n;
+  return Number.isInteger(minutes) ? minutes : 0;
+}
+
 export function intent(raw){
   const s=fold(raw).replace(/^[¿¡\s]+/,'');
   if(/^(mueve|mover|reprogramar?|cambiar?|pospon|aplazar?)\b/.test(s))return 'move';

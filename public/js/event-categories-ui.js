@@ -45,8 +45,8 @@ function createSection() {
           <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
           Inicio
         </button>
-        <h2 id="eventCategoriesTitle" tabindex="-1">Categorías de eventos</h2>
-        <p class="event-categories-description">Organiza tus eventos con categorías personalizadas. Sus colores se reflejan en Google Calendar.</p>
+        <h2 id="eventCategoriesTitle" tabindex="-1">Categorías</h2>
+        <p class="event-categories-description">Elige un nombre y un color para reconocer cada tipo de evento en Google Calendar.</p>
       </div>
       <span id="eventCategoriesStatus" class="event-categories-status">Verificando…</span>
     </div>
@@ -260,8 +260,15 @@ function moveDraft(from, to) {
   if (to < 0 || to >= state.draft.length || from === to) return;
   const [item] = state.draft.splice(from, 1);
   state.draft.splice(to, 0, item);
+  const restore = document.activeElement?.classList.contains('event-category-drag-handle');
   markDirty();
   renderEditor();
+  // On phones the observer moves the handle into the expanded editor.
+  // Restore focus after that DOM move so the next arrow key reaches the handle.
+  if (restore) queueMicrotask(() => {
+    const row = $('eventCategoriesList')?.children[to];
+    if (row?.dataset.draftId === item._uiId) row.querySelector('.event-category-drag-handle')?.focus();
+  });
 }
 
 function beginPointerReorder(event, row, draftId) {

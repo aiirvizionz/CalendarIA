@@ -51,7 +51,18 @@ function initGreeting() {
   const subtitle = hero.querySelector('p');
   const date = document.createElement('time');
   date.className = 'home-date';
-  hero.prepend(date);
+  const shortcut = document.createElement('button');
+  shortcut.id = 'todayShortcut';
+  shortcut.type = 'button';
+  shortcut.setAttribute('aria-label', 'Ver esta semana en la agenda');
+  shortcut.append(date);
+  document.querySelector('.site-header').append(shortcut);
+  shortcut.onclick = () => {
+    if (document.getElementById('voiceBack').disabled) return;
+    document.querySelector('[data-dock="agenda"]').click();
+    window.dispatchEvent(new CustomEvent('calendaria:open-agenda', { detail: 'week' }));
+    if (!document.getElementById('mobileEvents').hidden) document.getElementById('weekToday')?.click();
+  };
   const card = document.createElement('section');
   card.className = 'home-next';
   card.hidden = true;
@@ -85,15 +96,16 @@ function initGreeting() {
     card.hidden = true;
     meet.removeAttribute('href');
     if (!authenticated) {
-      title.textContent = '¿Qué tienes pendiente?';
+      title.textContent = '¿Qué agendamos?';
       subtitle.textContent = 'Cuéntamelo y organizamos tu agenda.';
       location.textContent = info.querySelector('strong').textContent = '';
       return;
     }
     const name = user?.name?.trim().split(/\s+/)[0];
-    const greeting = now.getHours() < 12 ? 'Buenos días' : now.getHours() < 19 ? 'Buenas tardes' : 'Buenas noches';
-    title.textContent = greeting + (name && !name.includes('@') ? ', ' + name : '');
+    const personal = name && !name.includes('@') && name.length <= 18;
+    title.textContent = personal ? '¿Qué agendamos, ' + name + '?' : '¿Qué agendamos?';
     date.textContent = dayFormat.format(now);
+    date.dateTime = [now.getFullYear(), String(now.getMonth()+1).padStart(2,'0'), String(now.getDate()).padStart(2,'0')].join('-');
     if (pending || error || !ready) {
       subtitle.textContent = error ? 'No se pudo actualizar la agenda.' : 'Consultando tu agenda…';
       return;

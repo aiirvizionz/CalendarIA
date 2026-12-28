@@ -212,25 +212,29 @@ function buildMultipleEventsSchema(categoryContext) {
   };
 }
 
-function localToday(timeZone) {
+function localMoment(timeZone, now) {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
-  }).formatToParts(new Date());
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(now);
   const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
-  return `${values.year}-${values.month}-${values.day}`;
+  return `${values.year}-${values.month}-${values.day} ${values.hour}:${values.minute}`;
 }
 
-function buildPrompt(timeZone, categoryContext = buildCategoryContext(), mode = 'single') {
-  const today = localToday(timeZone);
+function buildPrompt(timeZone, categoryContext = buildCategoryContext(), mode = 'single', now = new Date()) {
+  const today = localMoment(timeZone, now);
   const visibleCategories = categoryContext.categories.map(({ token, name }) => ({ id: token, nombre: name }));
   const multiple = mode === 'multiple';
 
   const instructions = [
     'Eres el extractor de eventos de CalendarIA.',
     `La fecha local actual es ${today} y la zona horaria del usuario es ${timeZone}.`,
+    'Para «en media hora» o «dentro de 45 minutos», suma a la hora local actual y cambia de fecha si cruzas la medianoche. Distingue la hora de inicio de la duración y de los avisos. Un inicio relativo explícito tiene prioridad sobre la hora predeterminada.',
     multiple
       ? 'Extrae todos los eventos independientes y accionables que aparezcan en la imagen, sin combinar filas o elementos distintos.'
       : 'Convierte exclusivamente el contenido proporcionado en un único evento de agenda.',

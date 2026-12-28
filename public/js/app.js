@@ -1,3 +1,4 @@
+import { intent } from './interpret.mjs';
 import { prefs } from './preferences.js';
 import { initHome } from './home-polish.js';
 import { initExperience } from './experience.js';
@@ -16,6 +17,7 @@ import './navigation.js';
 import { openEventEditor } from './event-editor.js';
 import { mountAdvancedReview, reviewAdvancedOptions } from './advanced-review.js';
 import { manualEventOptions, bindManualEventOptions, resetManualEventOptions } from './manual-event-options.js';
+import { usePreparedImage } from './multi-event-ui.js';
 import { readImage, startAudioCapture } from './media.js';
 
 import { GOOGLE_EVENT_ACCENT_HEX as GOOGLE_EVENT_COLORS } from './google-colors.mjs';
@@ -277,7 +279,8 @@ function updateAuthUI() {
         : 'Google no configurado';
 
   $('userChip').classList.toggle('is-hidden', !authenticated);
-  $('analyzeButton').disabled = !aiAvailable;
+  const canQuery = authenticated && !state.image && intent($('aiText').value) !== 'create';
+  $('analyzeButton').disabled = (!aiAvailable && !canQuery) || $('aiForm').hasAttribute('aria-busy');
   $('recordButton').disabled = !aiAvailable;
   $('refreshEventsButton').disabled = !authenticated || !googleConfigured || state.eventsLoading;
   $('refreshEventsButton').classList.toggle('is-loading', state.eventsLoading);
@@ -300,6 +303,7 @@ function updateAuthUI() {
 
   // The guest welcome already explains how to connect. Keep errors and voice guidance explicit.
   const guestWelcome = !authenticated && googleConfigured && geminiConfigured && !sessionError;
+  $('guestStart').hidden = !guestWelcome;
   setAuthGate('authGateAi', gateTitle, gateDescription, aiAvailable || guestWelcome);
   setAuthGate(
     'authGateAudio',
@@ -634,7 +638,11 @@ function focusReviewControl(targetId) {
   }
 }
 
+let imageVersion = 0;
 function clearImage() {
+  imageVersion++;
+  usePreparedImage(null);
+  $('aiForm').removeAttribute('data-optimizing');
   if (state.image?.previewUrl) URL.revokeObjectURL(state.image.previewUrl);
   state.image = null;
   $('imageInput').value = '';
@@ -646,17 +654,27 @@ function clearImage() {
 }
 
 async function processImage(file) {
-  if (!file) return;
+  if (!file || $('aiForm').hasAttribute('aria-busy')) return;
+  clearImage();
+  const version = imageVersion;
+  $('aiForm').setAttribute('data-optimizing', '');
   try {
-    clearImage();
     $('dropTitle').textContent = 'Optimizando imagen…';
-    state.image = await readImage(file);
+    const image = await readImage(file);
+    if (version !== imageVersion) {
+      URL.revokeObjectURL(image.previewUrl);
+      return;
+    }
+    state.image = image;
+    usePreparedImage(image);
+    $('aiForm').removeAttribute('data-optimizing');
     $('imagePreview').src = state.image.previewUrl;
     $('imagePreview').classList.remove('is-hidden');
     $('removeImageButton').classList.remove('is-hidden');
     $('dropTitle').textContent = 'Imagen lista para analizar';
     $('dropDescription').textContent = state.image.description || file.name;
   } catch (error) {
+    if (version !== imageVersion) return;
     clearImage();
     showToast(errorMessage(error), 'error');
   }
@@ -706,10 +724,34 @@ async function beginRecording() {
     return;
   }
 
+  if ($('voiceBack').disabled) return;
+  $('voiceBack').disabled = true;
+  const recording = new AbortController();
+  let cancelled = false;
+  function cancel() {
+    if (state.audioProcessing) return;
+    cancelled = true;
+    recording.abort();
+    state.audioCapture?.stop();
+  }
+  const onHide = () => { if (document.hidden) cancel(); };
+  const watch = new MutationObserver(() => {
+    if ($('mobileComposer').hidden || state.activeTab !== 'audio' || document.body.classList.contains('is-categories-view')) cancel();
+  });
+  watch.observe($('mobileComposer'), { attributes: true, attributeFilter: ['hidden'] });
+  watch.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  watch.observe($('panelAudio'), { attributes: true, attributeFilter: ['class'] });
+  document.addEventListener('visibilitychange', onHide);
+  window.addEventListener('pagehide', cancel);
+  function cleanup() {
+    watch.disconnect();
+    document.removeEventListener('visibilitychange', onHide);
+    window.removeEventListener('pagehide', cancel);
+    resetVoiceUI();
+    if (cancelled) showToast('Se canceló la grabación al salir. No se envió el audio.');
+  }
   try {
-    if ($('voiceBack').disabled) return;
-    $('voiceBack').disabled = true;
-    state.audioCapture = await startAudioCapture();
+    state.audioCapture = await startAudioCapture(recording.signal);
     $('recordButton').classList.add('is-recording');
     $('recordButton').setAttribute('aria-label', 'Detener grabación');
     $('voiceWave').classList.add('is-active');
@@ -719,17 +761,19 @@ async function beginRecording() {
     const capture = state.audioCapture;
     capture.result
       .then(async (audio) => {
-        if (state.audioProcessing) return;
+        if (cancelled || state.audioProcessing) return;
         state.audioProcessing = true;
         $('voiceTitle').textContent = 'Interpretando tu evento…';
         $('voiceDescription').textContent = 'Gemini está extrayendo fecha, hora y categoría.';
         $('voiceWave').classList.remove('is-active');
         await runAnalysis({ audio });
       })
-      .catch((error) => showToast(errorMessage(error), 'error'))
-      .finally(resetVoiceUI);
+      .catch((error) => { if (!cancelled) showToast(errorMessage(error), 'error'); })
+      .finally(cleanup);
+    if (cancelled || document.hidden) cancel();
   } catch (error) {
-    resetVoiceUI();
+    cleanup();
+    if (cancelled) return;
     showToast(['NotAllowedError','PermissionDeniedError','SecurityError'].includes(error?.name) ? 'Permite el micrófono en los ajustes del navegador y vuelve a intentarlo.' : errorMessage(error), 'error');
   }
 }
@@ -760,6 +804,9 @@ function bindEvents() {
     showToast('Evento actualizado en Google Calendar', 'success');
   });
   bindManualEventOptions({ selectedReminders, setSelectedReminders });
+  $('connectAccount').addEventListener('click', () => {
+    if (!state.session.authenticated) $('authButton').click();
+  });
   $('authButton').addEventListener('click', async () => {
     if (state.session.sessionError) {
       $('authButton').disabled = true;
@@ -805,6 +852,7 @@ function bindEvents() {
   $('manualForm').addEventListener('submit', async (event) => {
     event.preventDefault();
     const button = $('manualSubmitButton');
+    if (button.disabled) return;
     setButtonBusy(button, true, 'Guardando…');
     try {
       const manualEvent = validateClientEvent(eventFromManualForm());
@@ -839,18 +887,43 @@ function bindEvents() {
   }
   $('dropZone').addEventListener('drop', (event) => processImage(event.dataTransfer?.files?.[0]));
 
-  $('aiForm').addEventListener('submit', async (event) => {
+  const form = $('aiForm');
+  $('aiText').addEventListener('paste', event => {
+    const file = Array.from(event.clipboardData?.files || []).find(item => item.type.startsWith('image/'));
+    if (file && state.session.authenticated) {
+      event.preventDefault();
+      void processImage(file);
+    }
+  });
+  $('aiText').addEventListener('keydown', event => {
+    if (event.key === 'Enter' && !event.isComposing && (event.ctrlKey || event.metaKey)) {
+      event.preventDefault();
+      if (!$('analyzeButton').disabled) form.requestSubmit();
+    }
+  });
+  form.addEventListener('submit', async (event) => {
     event.preventDefault();
+    if (form.hasAttribute('aria-busy') || $('analyzeButton').disabled) return;
+    if (form.hasAttribute('data-optimizing')) {
+      showToast('Espera a que termine de prepararse la imagen.');
+      return;
+    }
     const text = $('aiText').value.trim();
     if (!text && !state.image) {
       showToast('Escribe un evento o agrega una imagen', 'error');
       return;
     }
-    if (!state.image && await assistant.answer(text)) return;
-    await runAnalysis({
-      text,
-      image: state.image ? { mimeType: state.image.mimeType, data: state.image.data } : undefined,
-    }, $('analyzeButton'));
+    form.setAttribute('aria-busy', 'true');
+    try {
+      if (!state.image && await assistant.answer(text)) return;
+      await runAnalysis({
+        text,
+        image: state.image ? { mimeType: state.image.mimeType, data: state.image.data } : undefined,
+      }, $('analyzeButton'));
+    } finally {
+      form.removeAttribute('aria-busy');
+      updateAuthUI();
+    }
   });
 
   $('recordButton').addEventListener('click', () => {
@@ -870,6 +943,7 @@ function bindEvents() {
   $('confirmReviewButton').addEventListener('click', async () => {
     if (!state.pendingEvent) return;
     const button = $('confirmReviewButton');
+    if (button.disabled) return;
     setButtonBusy(button, true, 'Guardando…');
     try {
       const reviewed = validateClientEvent(eventFromReviewForm());

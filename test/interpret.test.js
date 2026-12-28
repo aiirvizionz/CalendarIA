@@ -17,3 +17,24 @@ test('common queries are routed away from creation',async()=>{
     assert.equal(intent(phrase),type,phrase);
   }
 });
+
+test('free slots support spoken Spanish and preserve duration validation', async () => {
+  const { requestedMinutes, intent } = await import('../public/js/interpret.mjs');
+  for (const [message, minutes] of [
+    ['Busca media hora libre mañana', 30], ['¿Tengo una hora y media libre?', 90],
+    ['Busca dos horas libres', 120], ['Busca 1,5h libres', 90],
+    ['Encuentra 45 minutos libres', 45], ['Busca 0 min libres', 0],
+    ['Busca espacios libres el jueves', 60], ['Busca 24h libres', 1440],
+  ]) {
+    assert.equal(intent(message), 'free');
+    assert.equal(requestedMinutes(message), minutes, message);
+  }
+});
+
+test('Gemini receives the local date and clock for relative times', () => {
+  const { buildPrompt } = require('../src/services/gemini');
+  const now = new Date('2027-01-01T05:45:00Z');
+  const prompt = buildPrompt('America/Monterrey', undefined, 'single', now);
+  assert.match(prompt, /2026-12-31 23:45/);
+  assert.match(prompt, /medianoche/);
+});

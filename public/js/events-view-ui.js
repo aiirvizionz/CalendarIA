@@ -501,16 +501,6 @@ function preloadCalendar() {
   void loadMonth(following, { showLoading: false }).catch(() => {});
 }
 
-function eventsByDate(events) {
-  const map = new Map();
-  for (const event of events) {
-    const key = eventDateKey(event);
-    if (!key) continue;
-    if (!map.has(key)) map.set(key, []);
-    map.get(key).push(event);
-  }
-  return map;
-}
 
 function renderCalendar() {
   const grid = $('eventsCalendarGrid');
@@ -522,7 +512,8 @@ function renderCalendar() {
   previous.disabled = state.month <= currentMonth;
   monthLabel.textContent = new Intl.DateTimeFormat('es-MX', { month: 'long', year: 'numeric' }).format(state.month);
 
-  const grouped = eventsByDate(currentMonthEvents());
+  const monthEvents = currentMonthEvents();
+  const grouped = new Map();
   const weekdays = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
   document.querySelectorAll('.events-calendar-weekdays span').forEach((el, i) => {
     el.textContent = weekdays[(i + prefs.weekStart) % 7];
@@ -535,7 +526,8 @@ function renderCalendar() {
   for (let index = 0; index < 42; index += 1) {
     const date = new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + index);
     const key = ymd(date);
-    const dayEvents = grouped.get(key) || [];
+    const dayEvents = monthEvents.filter(event => intersectsDay(event, key));
+    grouped.set(key, dayEvents);
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'events-calendar-day';
@@ -544,6 +536,7 @@ function renderCalendar() {
     button.classList.toggle('has-events', dayEvents.length > 0);
     button.classList.toggle('is-selected', key === state.selectedDate);
     button.dataset.day = key;
+    if (key === todayKey) button.setAttribute('aria-current', 'date');
     button.title = 'Doble toque para crear un evento';
     button.setAttribute('aria-pressed', String(key === state.selectedDate));
     button.setAttribute('aria-label', dayEvents.length
@@ -604,7 +597,8 @@ function renderSelectedDay(events) {
     const title = document.createElement('strong');
     title.textContent = event.title || 'Sin título';
     const meta = document.createElement('span');
-    meta.textContent = eventTimeLabel(event) || 'Google Calendar';
+    meta.textContent = event.startDateTime && eventDateKey(event) < state.selectedDate
+      ? 'Continúa' : eventTimeLabel(event) || 'Google Calendar';
     copy.append(title, meta);
     item.append(accent, copy);
     if (event.creatorSelf === true && event.organizerSelf === true) {

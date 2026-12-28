@@ -28,10 +28,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
   <script src="/js/legal-theme.js"></script>
-  <link rel="stylesheet" href="/privacy-dark.css?v=2">
+  <link rel="stylesheet" href="/visual.css">
+  <link rel="stylesheet" href="/privacy-dark.css?v=3">
   <link rel="stylesheet" href="/unified-footer.css?v=1">
 </head>
-<body>
+<body class="public-page" id="inicio">
   <header class="policy-header">
     <a class="brand" href="/" aria-label="CalendarIA, inicio">
       <img class="brand-logo" src="/assets/calendaria-logo.svg" alt="">
@@ -41,6 +42,30 @@
   </header>
 
   <main class="policy-shell">
+    <nav class="contents" aria-label="Índice">
+      <details>
+        <summary>Contenido</summary>
+        <ol>
+          <li><a href="#seccion-1">Aceptación y alcance</a></li>
+          <li><a href="#seccion-2">Propósito de CalendarIA</a></li>
+          <li><a href="#seccion-3">Cuenta de Google y autorización</a></li>
+          <li><a href="#seccion-4">Revisión y control del usuario</a></li>
+          <li><a href="#seccion-5">Funciones de inteligencia artificial</a></li>
+          <li><a href="#seccion-6">Google Calendar como fuente de verdad</a></li>
+          <li><a href="#seccion-7">Categorías y preferencias</a></li>
+          <li><a href="#seccion-8">Uso aceptable</a></li>
+          <li><a href="#seccion-9">Servicios de terceros</a></li>
+          <li><a href="#seccion-10">Disponibilidad y cambios del servicio</a></li>
+          <li><a href="#seccion-11">Seguridad y responsabilidad del usuario</a></li>
+          <li><a href="#seccion-12">Contenido e identidad del proyecto</a></li>
+          <li><a href="#seccion-13">Garantías y limitación de responsabilidad</a></li>
+          <li><a href="#seccion-14">Suspensión, desconexión y finalización del uso</a></li>
+          <li><a href="#seccion-15">Cambios en estos términos</a></li>
+          <li><a href="#seccion-16">Privacidad</a></li>
+          <li><a href="#seccion-17">Contacto</a></li>
+        </ol>
+      </details>
+    </nav>
     <article class="policy-card">
       <header class="policy-hero">
         <p class="eyebrow">Condiciones de uso</p>
@@ -49,14 +74,14 @@
         <p class="updated">Última actualización: 19 de septiembre de 2026</p>
       </header>
 
-      <section>
+      <section id="seccion-1">
         <h2>1. Aceptación y alcance</h2>
         <p>Al utilizar CalendarIA aceptas estos Términos de servicio y la <a href="/privacy.html">Política de privacidad</a>. Si no estás de acuerdo con estas condiciones, puedes dejar de utilizar la aplicación y revocar su acceso desde tu Cuenta de Google.</p>
         <p><strong>CalendarIA</strong> es un proyecto de software desarrollado por <strong>David Alejandro Lopez Huerta</strong>. No es un producto de Google y no está operado, patrocinado ni respaldado por Google.</p>
         <p>Estos términos aplican al sitio <strong>calendaria.dev</strong>, sus rutas públicas y las funciones disponibles dentro de CalendarIA.</p>
       </section>
 
-      <section>
+      <section id="seccion-2">
         <h2>2. Propósito de CalendarIA</h2>
         <p>CalendarIA está diseñado para reducir los pasos necesarios para organizar actividades en Google Calendar. La aplicación permite, entre otras funciones:</p>
         <ul>
@@ -71,41 +96,41 @@
         <p>Las funciones pueden evolucionar con el tiempo. La interfaz y la documentación pública reflejan la versión disponible en cada momento.</p>
       </section>
 
-      <section>
+      <section id="seccion-3">
         <h2>3. Cuenta de Google y autorización</h2>
         <p>Algunas funciones requieren conectar una Cuenta de Google mediante OAuth 2.0. CalendarIA solicita únicamente los permisos declarados en su flujo de autorización para autenticar al usuario y operar con Google Calendar.</p>
         <p>La autorización es voluntaria. Puedes revocarla desde la configuración de seguridad o aplicaciones de terceros de tu Cuenta de Google. Cerrar sesión en CalendarIA y revocar la autorización de Google son acciones diferentes.</p>
         <p>Eres responsable de utilizar una cuenta que tengas derecho a usar y de mantener seguras las credenciales de acceso a tu Cuenta de Google. CalendarIA nunca solicita que compartas tu contraseña de Google directamente con la aplicación.</p>
       </section>
 
-      <section>
+      <section id="seccion-4">
         <h2>4. Revisión y control del usuario</h2>
         <p>La regla principal de CalendarIA es: <strong>la IA propone y el usuario decide qué entra a su calendario</strong>.</p>
         <p>Las propuestas generadas mediante IA están pensadas para ser revisadas. Antes de guardar un evento, debes comprobar los datos relevantes, como título, fecha, hora, categoría y recordatorios.</p>
         <p>Cuando utilizas las funciones manuales o confirmas una propuesta, autorizas a CalendarIA a ejecutar la operación correspondiente en Google Calendar. El usuario conserva el control final sobre sus eventos y puede administrarlos también directamente desde Google Calendar.</p>
       </section>
 
-      <section>
+      <section id="seccion-5">
         <h2>5. Funciones de inteligencia artificial</h2>
         <p>CalendarIA utiliza Google Gemini para interpretar contenido que el usuario decide enviar, como texto, imágenes o voz. Las respuestas de un sistema de IA pueden contener errores, omisiones o interpretaciones incorrectas.</p>
         <p>CalendarIA no garantiza que una propuesta generada por IA sea exacta, completa o adecuada para un propósito específico. No debes depender de una propuesta sin revisarla cuando una fecha, hora, recordatorio o actividad sea importante.</p>
         <p>Los eventos obtenidos desde Google Calendar no se envían a Gemini como parte del flujo normal de análisis. El contenido enviado a Gemini y su tratamiento se describen con mayor detalle en la <a href="/privacy.html">Política de privacidad</a>.</p>
       </section>
 
-      <section>
+      <section id="seccion-6">
         <h2>6. Google Calendar como fuente de verdad</h2>
         <p>CalendarIA no mantiene una base de datos propia de la agenda. <strong>Google Calendar es la fuente de verdad de los eventos.</strong></p>
         <p>La aplicación consulta, crea, actualiza o elimina eventos mediante la Google Calendar API de acuerdo con las funciones disponibles y las acciones del usuario. Los eventos guardados permanecen en Google Calendar conforme a la configuración de la cuenta y las políticas de Google.</p>
         <p>La vista mensual puede solicitar a Google las ocurrencias reales de una serie recurrente dentro de un periodo. La vista de lista puede presentar la misma información de forma resumida.</p>
       </section>
 
-      <section>
+      <section id="seccion-7">
         <h2>7. Categorías y preferencias</h2>
         <p>CalendarIA permite guardar preferencias de organización, como categorías de eventos, nombres, orden y colores. Estas preferencias son independientes de los eventos de Google Calendar.</p>
         <p>Modificar una categoría afecta la forma en que CalendarIA clasifica o presenta nuevos eventos, pero no implica modificar automáticamente eventos históricos que ya existen en Google Calendar.</p>
       </section>
 
-      <section>
+      <section id="seccion-8">
         <h2>8. Uso aceptable</h2>
         <p>Al utilizar CalendarIA te comprometes a no usar la aplicación para:</p>
         <ul>
@@ -118,7 +143,7 @@
         <p>CalendarIA puede aplicar límites de solicitudes y medidas razonables de protección para preservar la disponibilidad y seguridad del servicio.</p>
       </section>
 
-      <section>
+      <section id="seccion-9">
         <h2>9. Servicios de terceros</h2>
         <p>CalendarIA depende de servicios de terceros para ofrecer sus funciones. Actualmente puede utilizar:</p>
         <ul>
@@ -133,48 +158,48 @@
         <p>Estos servicios tienen sus propias condiciones, políticas y niveles de disponibilidad. CalendarIA no controla de forma absoluta la continuidad o cambios realizados por dichos proveedores.</p>
       </section>
 
-      <section>
+      <section id="seccion-10">
         <h2>10. Disponibilidad y cambios del servicio</h2>
         <p>CalendarIA se ofrece como un proyecto web en evolución. Pueden existir interrupciones temporales por mantenimiento, despliegues, límites de proveedores, cambios de API, problemas de red u otras causas.</p>
         <p>No se garantiza disponibilidad ininterrumpida ni que todas las funciones permanezcan sin cambios. Cuando sea razonable, los cambios importantes se reflejarán en la interfaz, documentación, Política de privacidad o estos términos.</p>
       </section>
 
-      <section>
+      <section id="seccion-11">
         <h2>11. Seguridad y responsabilidad del usuario</h2>
         <p>CalendarIA aplica medidas de seguridad razonables, incluidas HTTPS, OAuth con PKCE, cookies protegidas, CSRF, cabeceras de seguridad, validación de entradas y límites de solicitudes. Ningún servicio conectado a Internet puede garantizar seguridad absoluta.</p>
         <p>Debes revisar cualquier comportamiento inusual, mantener segura tu Cuenta de Google y revocar la autorización de CalendarIA si sospechas que una sesión o cuenta ha sido comprometida.</p>
       </section>
 
-      <section>
+      <section id="seccion-12">
         <h2>12. Contenido e identidad del proyecto</h2>
         <p>El nombre, interfaz, documentación y elementos propios de CalendarIA forman parte del proyecto. El código fuente disponible públicamente en GitHub se rige por los avisos y condiciones que se publiquen en el repositorio.</p>
         <p>Google, Google Calendar, Gemini y las demás marcas o servicios mencionados pertenecen a sus respectivos titulares. Su mención describe integraciones técnicas y no implica afiliación o patrocinio.</p>
       </section>
 
-      <section>
+      <section id="seccion-13">
         <h2>13. Garantías y limitación de responsabilidad</h2>
         <p>CalendarIA se proporciona con el objetivo de ayudar a organizar actividades, pero no sustituye la revisión del usuario. En la medida permitida por la legislación aplicable, el servicio se ofrece sin garantías de que esté libre de errores, interrupciones o resultados incorrectos generados por proveedores externos o sistemas de IA.</p>
         <p>El usuario es responsable de comprobar que los eventos importantes hayan quedado guardados con la información correcta en Google Calendar. CalendarIA no debe utilizarse como único mecanismo para recordatorios críticos, emergencias, obligaciones legales, médicas, financieras o de seguridad.</p>
       </section>
 
-      <section>
+      <section id="seccion-14">
         <h2>14. Suspensión, desconexión y finalización del uso</h2>
         <p>Puedes dejar de utilizar CalendarIA en cualquier momento. También puedes cerrar sesión y revocar el acceso desde tu Cuenta de Google.</p>
         <p>CalendarIA puede limitar temporalmente solicitudes o acceso cuando sea necesario para proteger el servicio frente a abuso, automatización perjudicial, fallos de seguridad o incumplimientos evidentes de estos términos.</p>
       </section>
 
-      <section>
+      <section id="seccion-15">
         <h2>15. Cambios en estos términos</h2>
         <p>Estos términos pueden actualizarse cuando cambien las funciones de CalendarIA, los proveedores utilizados, los requisitos de seguridad o las condiciones necesarias para operar el servicio.</p>
         <p>La versión vigente se publicará en esta página y mostrará su fecha de última actualización.</p>
       </section>
 
-      <section>
+      <section id="seccion-16">
         <h2>16. Privacidad</h2>
         <p>El tratamiento de datos personales, datos de Google, cookies, contenido enviado a Gemini, preferencias, logs y observabilidad se describe en la <a href="/privacy.html">Política de privacidad de CalendarIA</a>.</p>
       </section>
 
-      <section>
+      <section id="seccion-17">
         <h2>17. Contacto</h2>
         <p>Para preguntas sobre CalendarIA, estos términos o el funcionamiento del proyecto, puedes utilizar el repositorio público y su sistema de Issues:</p>
         <p><a class="contact-link" href="https://github.com/aiirvizionz/CalendarIA/issues" target="_blank" rel="noopener noreferrer">GitHub · CalendarIA Issues</a></p>
@@ -185,6 +210,7 @@
         <strong>CalendarIA te mantiene en control</strong>
         <p>La aplicación está diseñada para ayudarte a preparar y gestionar eventos, no para tomar decisiones por ti. Revisa las propuestas importantes y confirma en Google Calendar que la información guardada sea la que deseas.</p>
       </aside>
+      <a class="to-top" href="#inicio">Volver al inicio ↑</a>
     </article>
   </main>
 

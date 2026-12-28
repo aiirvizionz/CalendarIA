@@ -1,12 +1,11 @@
 import { mountAdvancedReview } from './advanced-review.js';
-import { readImage } from './media.js';
 
 import { GOOGLE_COLOR_HEX as GOOGLE_EVENT_COLORS } from './google-colors.mjs';
 import { errorMessage, showToast } from './ui-feedback.js';
 
 const state = {
   mode: 'single',
-  file: null,
+  image: null,
   events: [],
   eventTypes: [],
   saving: false,
@@ -83,7 +82,7 @@ function createReviewPanel() {
 function setAnalyzeButtonLabel() {
   const button = $('analyzeButton');
   if (!button) return;
-  const label = state.mode === 'multiple' ? 'Analizar múltiples eventos' : 'Analizar con Gemini';
+  const label = state.mode === 'multiple' ? 'Preparar eventos' : 'Preparar';
   button.dataset.defaultLabel = label;
   if (!button.disabled) button.textContent = label;
 }
@@ -303,7 +302,10 @@ async function analyzeMultipleEvents(event) {
   event.preventDefault();
   event.stopImmediatePropagation();
 
-  if (!state.file) {
+  const form = $('aiForm');
+  if (form.hasAttribute('aria-busy') || $('analyzeButton').disabled) return;
+  const image = state.image;
+  if (!image) {
     showToast('Agrega una imagen para extraer múltiples eventos', 'error');
     return;
   }
@@ -314,9 +316,9 @@ async function analyzeMultipleEvents(event) {
     button.textContent = 'Buscando eventos…';
   }
 
-  let image = null;
+  form.setAttribute('aria-busy', 'true');
+  button.setAttribute('aria-busy', 'true');
   try {
-    image = await readImage(state.file);
     const result = await analyzeWithApi({
       mode: 'multiple',
       text: $('aiText')?.value.trim() || '',
@@ -328,9 +330,10 @@ async function analyzeMultipleEvents(event) {
   } catch (error) {
     showToast(errorMessage(error), 'error');
   } finally {
-    if (image?.previewUrl) URL.revokeObjectURL(image.previewUrl);
+    form.removeAttribute('aria-busy');
+    button.removeAttribute('aria-busy');
     if (button) {
-      button.disabled = false;
+      button.disabled = !document.body.classList.contains('is-authenticated');
       setAnalyzeButtonLabel();
     }
   }
@@ -377,8 +380,8 @@ async function saveMultipleEvents() {
     if ($('aiText')) $('aiText').value = '';
     if ($('aiCharacterCount')) $('aiCharacterCount').textContent = '0/3000';
     if ($('removeImageButton') && !$('removeImageButton').classList.contains('is-hidden')) $('removeImageButton').click();
-    state.file = null;
-    setModeVisibility(false);
+    usePreparedImage(null);
+    $('aiText')?.dispatchEvent(new Event('input'));
     closeMultiReview({ returnToAi: true });
     return;
   }
@@ -391,35 +394,16 @@ async function saveMultipleEvents() {
   );
 }
 
-function bindImageTracking() {
-  $('imageInput')?.addEventListener('change', (event) => {
-    state.file = event.target.files?.[0] || null;
-    setModeVisibility(Boolean(state.file));
-  }, { capture: true });
-
-  $('dropZone')?.addEventListener('drop', (event) => {
-    state.file = event.dataTransfer?.files?.[0] || null;
-    setModeVisibility(Boolean(state.file));
-  }, { capture: true });
-
-  $('removeImageButton')?.addEventListener('click', () => {
-    state.file = null;
-    setModeVisibility(false);
-  });
-
-  const remove = $('removeImageButton');
-  if (remove) {
-    new MutationObserver(() => {
-      const hasImage = !remove.classList.contains('is-hidden') && Boolean(state.file);
-      setModeVisibility(hasImage);
-    }).observe(remove, { attributes: true, attributeFilter: ['class'] });
-  }
+// Both analysis modes consume the same validated, optimized image as the preview.
+export function usePreparedImage(image) {
+  state.image = image;
+  setModeVisibility(Boolean(image));
 }
 
 function bindEvents() {
   $('singleImageEventButton')?.addEventListener('click', () => setMode('single'));
   $('multipleImageEventsButton')?.addEventListener('click', () => setMode('multiple'));
-  $('aiForm')?.addEventListener('submit', analyzeMultipleEvents, true);
+  $('aiForm')?.addEventListener('submit', analyzeMultipleEvents, { capture: true });
   $('cancelMultiReviewButton')?.addEventListener('click', () => closeMultiReview({ returnToAi: true }));
   $('saveMultiEventsButton')?.addEventListener('click', saveMultipleEvents);
 
@@ -427,7 +411,6 @@ function bindEvents() {
     tab.addEventListener('click', () => $('multiReviewPanel')?.classList.add('is-hidden'));
   });
 
-  bindImageTracking();
 }
 
 function initialize() {

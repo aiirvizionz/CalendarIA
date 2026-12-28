@@ -137,7 +137,7 @@ function encodeWav(samples, sampleRate) {
   return new Blob([buffer], { type: 'audio/wav' });
 }
 
-export async function startAudioCapture() {
+export async function startAudioCapture(signal) {
   if (!navigator.mediaDevices?.getUserMedia || typeof AudioContext === 'undefined' || typeof AudioWorkletNode === 'undefined') {
     throw new Error('Tu navegador no permite grabar audio compatible desde esta página');
   }
@@ -150,25 +150,35 @@ export async function startAudioCapture() {
       autoGainControl: true,
     },
   });
-  const audioContext = new AudioContext();
-  const sourceSampleRate = audioContext.sampleRate;
+  let audioContext, source, recorder, silentOutput;
   const chunks = [];
   let stopped = false;
   let timer = null;
-
+  const stopTracks = () => stream.getTracks().forEach(track => track.stop());
+  // Permission and worklet initialization may finish after the tab was hidden.
+  signal?.addEventListener('abort', stopTracks, { once: true });
   try {
+    signal?.throwIfAborted();
+    audioContext = new AudioContext();
     await audioContext.audioWorklet.addModule('/js/pcm-recorder-worklet.js');
+    signal?.throwIfAborted();
     await audioContext.resume();
-  } catch (error) {
-    stream.getTracks().forEach((track) => track.stop());
-    await audioContext.close().catch(() => {});
+    signal?.throwIfAborted();
+    source = audioContext.createMediaStreamSource(stream);
+    recorder = new AudioWorkletNode(audioContext, 'pcm-recorder');
+    silentOutput = audioContext.createGain();
+    silentOutput.gain.value = 0;
+    source.connect(recorder);
+    recorder.connect(silentOutput);
+    silentOutput.connect(audioContext.destination);
+  } catch {
+    stopTracks();
+    await audioContext?.close().catch(() => {});
     throw new Error('No se pudo preparar la captura de audio');
+  } finally {
+    signal?.removeEventListener('abort', stopTracks);
   }
-
-  const source = audioContext.createMediaStreamSource(stream);
-  const recorder = new AudioWorkletNode(audioContext, 'pcm-recorder');
-  const silentOutput = audioContext.createGain();
-  silentOutput.gain.value = 0;
+  const sourceSampleRate = audioContext.sampleRate;
   let lastMeter = 0;
   recorder.port.onmessage = (event) => {
     if (stopped || !(event.data instanceof Float32Array) || !event.data.length) return;
@@ -182,10 +192,6 @@ export async function startAudioCapture() {
     const level = Math.min(1, 8 * Math.sqrt(energy / event.data.length));
     window.dispatchEvent(new CustomEvent('calendaria:audio-level', { detail: level }));
   };
-
-  source.connect(recorder);
-  recorder.connect(silentOutput);
-  silentOutput.connect(audioContext.destination);
 
   let resolveResult;
   let rejectResult;
@@ -201,11 +207,12 @@ export async function startAudioCapture() {
     if (timer) window.clearTimeout(timer);
 
     try {
+      stopTracks();
       source.disconnect();
       recorder.disconnect();
       silentOutput.disconnect();
-      stream.getTracks().forEach((track) => track.stop());
       await audioContext.close();
+      signal?.throwIfAborted();
 
       const samples = mergeFloat32Chunks(chunks);
       if (samples.length < sourceSampleRate / 4) {

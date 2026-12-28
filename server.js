@@ -181,6 +181,20 @@ const aiUserLimiter = createRateLimiter({
   code: 'AI_USER_RATE_LIMITED',
 });
 
+// A 30-event review checks availability before every write. Keep those checks
+// and background refreshes out of the write budget. The shared IP limit still applies.
+const calendarWriteLimiter = createRateLimiter({
+  windowMs: 60_000,
+  max: 30,
+  keyFn: (req) => req.session?.user?.sub,
+  code: 'CALENDAR_WRITE_RATE_LIMITED',
+});
+const availabilityLimiter = createRateLimiter({
+  windowMs: 60_000,
+  max: 30,
+  keyFn: (req) => req.session?.user?.sub,
+  code: 'AVAILABILITY_RATE_LIMITED',
+});
 const calendarUserLimiter = createRateLimiter({
   windowMs: 60_000,
   max: 30,
@@ -444,7 +458,7 @@ app.post('/api/calendar/webhook',(req,res)=>{
   return res.sendStatus(acceptNotification(req.headers)?204:403);
 });
 
-app.get('/api/calendar/availability', requireSession, requireGoogleIntegration, calendarUserLimiter, async (req, res, next) => {
+app.get('/api/calendar/availability', requireSession, requireGoogleIntegration, availabilityLimiter, async (req, res, next) => {
   try {
     const input = parseAvailability(req.query);
     const timeZone = getTimeZone(req);
@@ -485,7 +499,7 @@ app.post(
   requireSession,
   requireCsrf,
   requireGoogleIntegration,
-  calendarUserLimiter,
+  calendarWriteLimiter,
   async (req, res, next) => {
     try {
       const event = validateEvent(req.body);
@@ -529,7 +543,7 @@ app.patch(
   requireSession,
   requireCsrf,
   requireGoogleIntegration,
-  calendarUserLimiter,
+  calendarWriteLimiter,
   async (req, res, next) => {
     try {
       const timeZone = getTimeZone(req);
@@ -547,7 +561,7 @@ app.delete(
   requireSession,
   requireCsrf,
   requireGoogleIntegration,
-  calendarUserLimiter,
+  calendarWriteLimiter,
   async (req, res, next) => {
     try {
       const accessToken = await googleContext(req, res);
@@ -596,7 +610,7 @@ app.use(express.static(publicDir, {
 
 app.use((req, res) => {
   if (req.path.startsWith('/api/') || !req.accepts('html')) return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Recurso no encontrado' } });
-  res.status(404).set('X-Robots-Tag','noindex').type('html').send('<!doctype html><html lang="es"><meta charset="utf-8"><title>404 · CalendarIA</title><h1>Página no encontrada</h1><p><a href="/">Volver a CalendarIA</a></p></html>');
+  res.status(404).set('X-Robots-Tag','noindex').type('html').send('<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>404 · CalendarIA</title><link rel="stylesheet" href="/offline.css"><main><strong>CalendarIA · 404</strong><h1>Página no encontrada</h1><p>Revisa la dirección o vuelve a tu agenda.</p><a href="/">Volver a CalendarIA</a></main></html>');
 });
 
 if (sentryEnabled) {

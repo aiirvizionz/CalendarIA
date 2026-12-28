@@ -80,6 +80,8 @@
   <link rel="stylesheet" data-app-style href="/availability.css">
   <link rel="stylesheet" data-app-style href="/experience.css">
   <link rel="stylesheet" data-app-style href="/responsive-fixes.css">
+  <link rel="stylesheet" data-app-style href="/visual.css">
+  <link rel="stylesheet" data-app-style href="/studio.css">
 </head>
 <body>
   <div id="appStartup" role="status" aria-live="polite" aria-label="Cargando CalendarIA">
@@ -109,7 +111,21 @@
 
   <main id="mainContent" class="app-shell" tabindex="-1">
     <section class="workspace" aria-label="Agenda de CalendarIA">
-      <div class="home-intro"><h1>Organiza tu agenda con inteligencia artificial</h1><p>Convierte texto, imágenes y voz en eventos revisables para Google Calendar. Conecta tu cuenta para empezar. <a href="/welcome">Conoce CalendarIA</a>.</p></div>
+      <div class="home-intro">
+        <svg class="spark" width="54" height="54" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+      <path d="M28 4C31 24 35 29 55 32C35 35 31 40 28 60C25 40 21 35 1 32C21 29 25 24 28 4" fill="#86a7ff"/>
+      <path d="M1 32Q24 34 28 4V60Q25 36 1 32" fill="#5075ec"/>
+      <path d="M28 60Q31 37 55 32H28Z" fill="#835be6"/>
+      <path d="M52 1Q53 11 63 12Q53 13 52 23Q51 13 41 12Q51 11 52 1" fill="currentColor"/>
+    </svg>
+        <h1>Tu agenda empieza<br>con una <span>frase.</span></h1>
+        <p>Convierte texto, imágenes y voz en eventos revisables para Google Calendar.</p>
+        <div id="guestStart" hidden>
+          <button type="button" id="connectAccount">Continuar con Google <span aria-hidden="true">→</span></button>
+          <a href="/welcome">Ver cómo funciona</a>
+          <div class="guest-legal"><a href="/privacy.html">Privacidad</a> · <a href="/terms.html">Términos</a></div>
+        </div>
+      </div>
       <div id="mobileComposer" class="composer-card">
         <div class="panel-wrap">
           <section id="panelManual" class="panel is-hidden" aria-label="Crear manualmente">
@@ -190,8 +206,13 @@
 
           <section id="panelAi" class="panel" aria-labelledby="composerTitle">
             <div class="composer-hero">
-              <img src="/assets/calendaria-logo.svg" width="56" height="56" alt="">
-              <h2 id="composerTitle">¿Qué tienes pendiente?</h2>
+              <svg class="spark" width="54" height="54" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+      <path d="M28 4C31 24 35 29 55 32C35 35 31 40 28 60C25 40 21 35 1 32C21 29 25 24 28 4" fill="#86a7ff"/>
+      <path d="M1 32Q24 34 28 4V60Q25 36 1 32" fill="#5075ec"/>
+      <path d="M28 60Q31 37 55 32H28Z" fill="#835be6"/>
+      <path d="M52 1Q53 11 63 12Q53 13 52 23Q51 13 41 12Q51 11 52 1" fill="currentColor"/>
+    </svg>
+              <h2 id="composerTitle">¿Qué agendamos?</h2>
               <p>Cuéntamelo y organizamos tu agenda.</p>
             </div>
             <div class="composer-box">
@@ -201,7 +222,7 @@
             </div>
 
             <form id="aiForm" novalidate>
-              <textarea id="aiText" maxlength="3000" aria-label="Describe tu evento" placeholder="Describe un evento o pregunta por tu agenda…"></textarea>
+              <textarea id="aiText" maxlength="3000" aria-label="Describe tu evento" placeholder="Ej. Cena con Sofía mañana a las 8 pm" aria-keyshortcuts="Control+Enter Meta+Enter"></textarea>
               <span id="aiCharacterCount">0/3000</span>
               <label id="dropZone" class="drop-zone" for="imageInput" title="Adjuntar imagen">
                 <input id="imageInput" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Adjuntar imagen">
@@ -212,14 +233,14 @@
               </label>
               <button id="tabAudio" type="button" data-tab="audio" aria-label="Crear con voz" title="Crear con voz"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0ZM5 11a7 7 0 0 0 14 0M12 18v4M9 22h6"/></svg></button>
               <button id="removeImageButton" class="is-hidden" type="button">Quitar imagen</button>
-              <button id="analyzeButton" type="submit" title="Analizar evento">Analizar con Gemini</button>
+              <button id="analyzeButton" type="submit" title="Preparar evento o consultar la agenda">Preparar</button>
             </form>
-            <button id="tabManual" type="button" data-tab="manual"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l4 4M4 20l4-1L21 6a2.8 2.8 0 0 0-4-4L4 15Z"/></svg> Crear manualmente</button>
+            <button id="tabManual" aria-label="Crear manualmente" type="button" data-tab="manual"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l4 4M4 20l4-1L21 6a2.8 2.8 0 0 0-4-4L4 15Z"/></svg> Manual</button>
             </div>
             <div class="composer-examples">
               <p>Prueba con un ejemplo</p>
               <button type="button" data-example><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3q0 9 9 9-9 0-9 9 0-9-9-9 9 0 9-9ZM19 2v6M16 5h6"/></svg>Reunión de equipo el viernes a las 4 de la tarde<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
-              <button type="button" data-example><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3q0 9 9 9-9 0-9 9 0-9-9-9 9 0 9-9ZM19 2v6M16 5h6"/></svg>Entregar proyecto el lunes<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
+              <button type="button" data-example><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3q0 9 9 9-9 0-9 9 0-9-9-9 9 0 9-9ZM19 2v6M16 5h6"/></svg>Dentista mañana a las 10, avísame 30 minutos antes<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button>
             </div>
           </section>
 
@@ -246,7 +267,7 @@
 
           <section id="reviewPanel" class="review-panel is-hidden" aria-live="polite" aria-labelledby="reviewTitle">
             <div class="review-heading">
-              <div><p class="eyebrow">Revisión humana</p><h2 id="reviewTitle" tabindex="-1">Confirma antes de agendar</h2></div>
+              <div><p class="eyebrow">Borrador de IA</p><h2 id="reviewTitle" tabindex="-1">Confirma antes de agendar</h2></div>
               <span class="ai-badge">Gemini</span>
             </div>
 

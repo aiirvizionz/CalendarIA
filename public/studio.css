@@ -1,0 +1,303 @@
+/* Application surfaces. Layout, scrolling, gestures and focus traps stay in the feature modules. */
+html[data-calendar-theme] {
+  --nav-dialog-bg: var(--paper);
+  --nav-dialog-text: var(--ink);
+  --nav-dialog-muted: var(--quiet);
+  --nav-dialog-border: var(--rule);
+  --cal-accent: var(--action);
+  --radius-xl: 26px;
+  --radius-lg: 18px;
+  --radius-md: 13px;
+}
+html[data-calendar-theme]:not([data-app-loading]) body {
+  color: var(--ink);
+  background: var(--haze);
+  font-family: var(--ui);
+  min-width: 0;
+}
+html[data-calendar-theme] body::before { display: none; }
+html[data-calendar-theme] body > .site-header {
+  width: min(1120px, 92%);
+  margin-inline: auto;
+  justify-content: space-between;
+  color: var(--ink);
+  border: 0;
+  background: transparent;
+}
+html[data-calendar-theme] .site-header .brand { color: var(--ink); letter-spacing: -.055em; font: 700 1.18rem var(--ui); }
+html[data-calendar-theme] .site-header .brand-accent { color: var(--link); }
+body.is-authenticated #todayShortcut {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  border-radius: 14px;
+  padding: 0 12px;
+  background: var(--paper);
+  color: var(--quiet);
+  border: 1px solid var(--rule);
+  cursor: pointer;
+}
+#todayShortcut .home-date { display: block; font-size: .86rem; font-weight: 600; }
+#todayShortcut, body.is-authenticated.is-categories-view #todayShortcut { display: none; }
+html[data-calendar-theme] #authButton { color: var(--ink); background: var(--paper); border-color: var(--rule); min-height: 44px; }
+html[data-calendar-theme] :is(#mainDock, #appMenu, .cal-sheet, .nav-overlay) {
+  color: var(--ink);
+  border-color: var(--rule);
+  box-shadow: var(--lift);
+}
+html[data-calendar-theme] #mainDock {
+  background: var(--paper);
+  background: color-mix(in srgb, var(--paper) 91%, transparent);
+  backdrop-filter: blur(20px) saturate(1.4);
+  box-shadow: 0 8px 30px -8px #13285828;
+}
+#mainDock :is(button[aria-current],button[aria-expanded=true]) { background: var(--soft); color: var(--link); }
+html[data-calendar-theme] #mainDock [data-dock=create] {
+  color: white;
+  background: var(--action);
+  box-shadow: 0 4px 12px -3px #3156df70;
+}
+#mainDock button { font-size: clamp(.65rem, 2.8vw, .74rem); }
+#mainDock button:active, #aiForm button:active, #connectAccount:active { transform: scale(.96); }
+html[data-calendar-theme] :is(.app-menu,.cal-sheet,.nav-overlay,.cal-dock,.composer-box,.home-intro) :focus-visible,
+#todayShortcut:focus-visible { outline: 3px solid var(--link); outline-offset: -2px; }
+
+/* Guest view is a single action. Keep actual connection errors and retry controls visible. */
+body[data-pane=create]:not(.is-categories-view):has(#guestStart:not([hidden])):has(#panelAi:not(.is-hidden)) #authButton,
+body:has(#guestStart:not([hidden])) #mobileComposer:has(#panelAi:not(.is-hidden)) { display: none !important; }
+body[data-pane=create]:not(.is-categories-view):has(#guestStart:not([hidden])):has(#panelAi:not(.is-hidden)) .workspace {
+  grid-template-rows: minmax(0, 1fr) !important;
+  align-items: safe center;
+  overflow-y: auto;
+}
+html[data-calendar-theme] body:not(.is-authenticated) .home-intro {
+  width: min(100%, 590px);
+  max-width: none;
+  padding: 20px 6px;
+  margin: auto;
+  color: var(--ink);
+}
+.home-intro .spark, .composer-hero .spark { color: var(--link); display: block; margin: 0 auto 18px; }
+body:not(.is-authenticated) .home-intro h1 {
+  font: 600 clamp(2.25rem, 7.6vw, 4rem)/1.05 var(--ui);
+  text-wrap: balance;
+  letter-spacing: -.064em;
+  margin-bottom: 16px;
+}
+html[data-calendar-theme] .home-intro :is(h1 span, a) { color: var(--link); }
+html[data-calendar-theme] body .home-intro p { color: var(--quiet); max-width: 405px; margin-inline: auto; line-height: 1.6; font-size: 1rem; }
+#guestStart:not([hidden]) { margin-top: 26px; display: grid; justify-items: center; gap: 6px; }
+#connectAccount {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  border: none;
+  padding: 14px 23px;
+  border-radius: 18px;
+  font: 600 1rem var(--ui);
+  min-height: 52px;
+  cursor: pointer;
+  color: white;
+  background: var(--action);
+  box-shadow: 0 10px 26px -8px #3156df70;
+}
+#guestStart a { display: inline-block; padding: 12px 6px; font-size: .88rem; text-decoration: none; }
+#guestStart a:hover { text-decoration: underline; }
+#guestStart .guest-legal, #guestStart .guest-legal a { color: var(--quiet); font-weight: 500; font-size: .8rem; }
+
+/* Keep a stable input position while typing. Only the secondary content collapses. */
+html[data-calendar-theme] body #mobileComposer:has(#panelAi:not(.is-hidden)) {
+  --entry-text: var(--ink);
+  --entry-muted: var(--quiet);
+  --entry-surface: var(--paper);
+  --entry-line: var(--rule);
+}
+#panelAi { max-width: 640px; }
+#mobileComposer #panelAi .home-personal {
+  text-align: center;
+  padding: 12px 0 22px;
+}
+#mobileComposer #panelAi .home-personal h2 {
+  grid-column: 1/-1;
+  font: 600 clamp(1.75rem, 4.2vw, 2.55rem)/1.12 var(--ui);
+  letter-spacing: -.055em;
+  text-wrap: balance;
+}
+#panelAi .composer-hero .spark { grid-column: 1/-1; width: 44px; height: 44px; margin-bottom: 15px; }
+#panelAi .home-personal p { font: 500 .9rem/1.4 var(--ui); }
+#mobileComposer #panelAi .composer-box { background: none; padding: 4px !important; color: var(--ink); }
+#mobileComposer #aiForm {
+  border-radius: 26px;
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  padding: 15px;
+  color: var(--ink);
+  box-shadow: 0 10px 32px -16px #23377935;
+  gap: 6px;
+}
+#mobileComposer #aiForm:focus-within { border-color: var(--link); box-shadow: 0 0 0 3px var(--mist); }
+#mobileComposer #aiForm #aiText {
+  color: var(--ink) !important;
+  background: transparent !important;
+  outline: none;
+  font: 400 clamp(1rem, 1.5vw, 1.15rem)/1.5 var(--ui);
+  caret-color: var(--link);
+  height: clamp(78px, 12dvh, 128px);
+  min-height: 0;
+}
+#mobileComposer #aiText::placeholder { color: var(--quiet) !important; opacity: 1; }
+#aiForm #aiCharacterCount { color: var(--quiet); }
+#aiForm :is(#dropZone, #tabAudio), #aiForm #liveFields button {
+  color: var(--quiet);
+  background: var(--soft);
+  border: 1px solid transparent;
+}
+#aiForm #liveFields .recognized, #aiForm :is(#dropZone,#tabAudio):hover { color: var(--link); border-color: var(--rule); }
+#aiForm #dropZone:focus-within { outline: 2px solid var(--link); background: var(--soft); }
+#aiForm #removeImageButton { color: var(--quiet); min-height: 44px; }
+#mobileComposer #aiForm #analyzeButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: auto;
+  max-width: 100%;
+  min-width: 44px;
+  font: 600 .9rem var(--ui);
+  border-radius: 16px;
+  padding-inline: 17px;
+  background: var(--action) !important;
+}
+#aiForm #analyzeButton::after { font-size: 18px; }
+#aiForm #analyzeButton[aria-busy]::after { content: none; }
+#aiForm[data-optimizing]::before { content: 'Preparando imagen…'; color: var(--quiet); font-size: .82rem; }
+#aiForm #imageAnalysisMode { color: #10172c; background: #f6f8fd; padding: 12px; border-radius: 16px; }
+#panelAi .composer-shortcuts { margin: 8px auto 0; gap: 4px 16px; justify-content: center; }
+#panelAi .composer-shortcuts :is(#tabManual, .example-trigger) { color: var(--quiet); }
+#panelAi .home-next { border-radius: 22px; margin: 12px 4px 4px; background: var(--paper); padding: 14px 18px; }
+.home-next .home-meet, .home-next .home-until:not(:empty) { color: var(--link); background: var(--soft); }
+.home-next .home-until:not(:empty) { border-radius: 10px; padding: 4px 9px; font-weight: 600; }
+#panelAi #agendaAnswer { border-radius: 20px; margin-inline: 4px; }
+#panelAi #agendaAnswer button { color: var(--link); }
+@media(min-height: 740px) and (max-width: 900px) {
+  body.is-authenticated #panelAi:not(:has(#aiText:not(:placeholder-shown))) .home-personal { padding-top: 6vh; }
+  body:not(.is-authenticated) #mainContent .home-intro { margin-top: 7vh; }
+}
+@media(max-height: 690px) {
+  #mobileComposer #panelAi .home-personal { padding-block: 6px 10px; }
+  #panelAi .composer-hero .spark { display: none; }
+  #mobileComposer #aiForm #aiText { height: 68px; }
+  #guestStart:not([hidden]) { margin-top: 15px; gap: 0; }
+  .home-intro .spark { height: 35px; margin-bottom: 10px; }
+}
+@media(max-width: 380px) {
+  #mobileComposer #aiForm { padding: 10px; gap: 4px; }
+  #mobileComposer #aiForm #analyzeButton { padding-inline: 12px; }
+  #mobileComposer #aiForm:has(#imagePreview:not(.is-hidden)) #analyzeButton { font-size: 0; padding: 0; gap: 0; }
+  #mobileComposer #aiForm:has(#imagePreview:not(.is-hidden)) #analyzeButton[aria-busy]::after { content: '…'; }
+}
+
+/* Public landing keeps just the menu. All five destinations remain mounted. */
+body:has(#guestStart:not([hidden])) #mainDock [data-dock]:not([data-dock=home],[data-dock=menu]) { display: none; }
+body:has(#guestStart:not([hidden])) #mainDock { grid-template-columns: 1fr 1fr; width: min(190px, 90%); }
+body[data-pane=create]:not(.is-categories-view):has(#guestStart:not([hidden])):has(#panelAi:not(.is-hidden)) #mainDock {
+  grid-template-columns: 1fr;
+  width: 78px;
+}
+body[data-pane=create]:not(.is-categories-view):has(#guestStart:not([hidden])):has(#panelAi:not(.is-hidden)) #mainDock [data-dock=home] { display: none; }
+
+/* The agenda, editing canvas and review use the same high-contrast paper. */
+html[data-calendar-theme] :is(#mobileEvents,#eventCategoriesSection,#mobileComposer:not(:has(#panelAi:not(.is-hidden)))) {
+  --surface: #fff;
+  --surface-strong: #fff;
+  --surface-soft: #f4f7fc;
+  --surface-tint: #edf1fa;
+  --text: #10172c;
+  --muted: #505e77;
+  --accent: #3156df;
+  --accent-strong: #2445c7;
+  color-scheme: light;
+  color: #10172c !important;
+  background: #fafbff !important;
+  border: 1px solid #dce2ef !important;
+  border-radius: 26px !important;
+  box-shadow: var(--lift) !important;
+}
+#mobileComposer :is(#reviewPanel,#panelAudio,#panelManual) h2,
+#mobileEvents .events-heading h2, #eventCategoriesTitle {
+  font: 650 clamp(1.35rem, 2.5vw, 1.76rem)/1.15 var(--ui);
+  letter-spacing: -.045em;
+}
+#mobileComposer .panel-wrap :is(.field,.review-panel) :is(input:not([type=checkbox],[type=radio]),select,textarea) {
+  border-radius: 14px;
+  border-color: #d4dbeb;
+  background-color: #fff;
+  color: #10172c;
+}
+#mobileComposer .composer-back, #eventCategoriesSection .event-categories-back { color: #3052ce; min-height: 44px; }
+#eventCategoriesSection :is(.event-category-row,.event-categories-toolbar,.event-categories-actions) { border-color: #dce2ef; }
+#eventCategoriesSection .event-category-row { background: white; border-radius: 16px; }
+#eventCategoriesSection .event-category-row:focus-within { border-color: #6481ef; }
+#eventCategoriesSection :is(.event-category-name,.event-category-color-trigger) { color: #10172c; background: #f4f7fc; border-color: #dce2ef; }
+#eventCategoriesSection #eventCategoriesAddButton { color: #3052ce; background: #edf1ff; border: 1px solid #cad6ff; }
+#eventCategoriesSection #eventCategoriesSaveButton, #mobileComposer .record-button:not(.is-recording) {
+  color: white !important;
+  background: #3156df !important;
+  border-color: #3156df !important;
+}
+#mobileEvents .events-heading { flex-wrap: wrap; }
+#mobileEvents :is(.events-view-switch,.icon-button,.events-calendar-nav,.create-at-date) {
+  border: 1px solid #dce2ef;
+  border-radius: 14px;
+  background-color: white;
+  color: #223155;
+}
+#mobileEvents .week-strip, #mobileEvents .events-calendar-shell {
+  background: #fff;
+  border-color: #dce2ef;
+  border-radius: 19px;
+}
+#weekView #weekDays, #weekItems summary time, .events-calendar-day { font-variant-numeric: tabular-nums; }
+#mobileEvents .week-strip .week-bar { font-size: .9rem; color: #223155; }
+#weekView .week-bar button { color: #3052ce; }
+#weekView .week-actions { margin: 5px 0; flex-wrap: wrap; gap: 4px; }
+#weekItems details { border-color: #dce2ef; }
+#weekItems summary > span.week-content { color: #10172c; gap: 8px; padding: 6px 2px; min-height: 46px; }
+#weekItems details:not([open]) summary strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#weekItems summary time { color: #505e77; white-space: nowrap; }
+#mobileEvents .events-calendar-toolbar {
+  background: #fff;
+  grid-template-columns: 44px minmax(0,1fr) 44px;
+  padding: 7px;
+}
+#mobileEvents .events-calendar-nav { width: 44px; height: 44px; }
+#mobileEvents .events-calendar-weekdays { color: #505e77; }
+#mobileEvents .events-calendar-day { width: 100%; min-width: 0; aspect-ratio: auto; font-size: .88rem; }
+#mobileEvents .events-calendar-day.is-today { box-shadow: inset 0 0 0 1.5px #3156df; color: #3052ce; }
+#mobileEvents .events-calendar-day.is-selected { background: #3156df; color: white; }
+#mobileEvents .events-calendar-day:focus-visible { outline: 2px solid #10172c; outline-offset: -2px; }
+@container agenda (max-width: 420px) {
+  #mobileEvents .events-calendar-day-count { display: none; }
+  #mobileEvents .events-calendar-day { height: 44px; font-size: .82rem; }
+  #weekItems summary > span.week-content { font-size: .84rem; gap: 6px; }
+}
+@media(max-width: 440px) {
+  html[data-calendar-theme] #mobileEvents { padding: 13px !important; }
+  #mobileEvents .events-heading h2 { font-size: 1.24rem; }
+  #mobileEvents .events-heading-actions { gap: 5px; }
+  #mobileEvents .events-calendar-toolbar { padding: 4px; }
+  #mobileEvents .events-calendar-grid { padding-inline: 3px; }
+}
+@media(prefers-reduced-motion: no-preference) {
+  html:not([data-motion=off]) :is(#mainDock button, #connectAccount, #aiForm, #aiForm button, #weekDays button, .events-calendar-day, #eventCategoriesSection .event-category-row) {
+    transition: background-color .18s, border-color .18s, box-shadow .2s, color .18s, transform .18s;
+  }
+  html:not([data-motion=off]) :is(.home-intro, .home-next:not([hidden]), #mobileEvents:not([hidden]), #weekItems details[open] .event-card) {
+    animation: reveal .26s ease-out;
+  }
+}
+@media(prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
